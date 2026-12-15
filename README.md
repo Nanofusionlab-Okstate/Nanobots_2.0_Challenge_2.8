@@ -47,7 +47,7 @@ hackathon/
 ```bash
 cd ~/hackathon
 source .venv/bin/activate
-python scripts/01_baseline_formula_lookup.py
+python scripts/filename.py
 ```
 
 ## Team
@@ -55,7 +55,8 @@ python scripts/01_baseline_formula_lookup.py
 | Person | Owns |
 |---|---|
 | Karishma (lead) | data loading, scoring, submission, putting it all together |
-| Hasitha | model training (CNN, U-Net, VLM) |
+| Haasitha | model training (CNN, U-Net, VLM) |
 | Naga | lattice from FFT, atom position labels |
+| Evelyn | Geo physicist |
 | Famida | STEM simulation, checking predictions against images |
 | Mehran | data plots, results log, summary document, video |
