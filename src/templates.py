@@ -65,18 +65,15 @@ class TemplatePool:
     def candidates(self, formula, family=None):
         """Returns a list of (train_index, structure, how) for this formula:
         same formula first, then same formula shape with elements swapped.
-        Keeps only templates with the formula's atom count when any have it, and only templates
-        of the given tile-shape family when any have it (otherwise keeps all)."""
+
+        Nothing is thrown away any more. The formula in the question may be the reduced one
+        (the real tile can hold 2x or 4x the atoms), and the CNN's shape guess can be wrong,
+        so filtering removed the right answer. Instead we only SORT: templates of the
+        predicted shape family come first. 05 then sorts again by size."""
         out = [(i, self.atoms[i], "same formula") for i in self.by_red.get(reduced(formula), [])]
         seen = {i for i, _, _ in out}
         out += [(i, substitute(self.atoms[i], formula), "same shape, swapped")
                 for i in self.by_anon.get(anonymous(formula), []) if i not in seen]
-        n_atoms = int(round(Composition(formula).num_atoms))
-        same_n = [c for c in out if c[1].num_atoms == n_atoms]
-        if same_n:
-            out = same_n
         if family is not None:
-            same_f = [c for c in out if shape_family(c[1].lattice.angles[2]) == family]
-            if same_f:
-                out = same_f
+            out.sort(key=lambda c: shape_family(c[1].lattice.angles[2]) != family)
         return out

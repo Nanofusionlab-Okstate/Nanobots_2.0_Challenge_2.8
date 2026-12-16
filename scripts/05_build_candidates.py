@@ -2,14 +2,16 @@
 05_build_candidates.py -- first real submission (v1): CNN tile prediction + training templates.
 
 For every image (the 315 validation images and the 352 test images):
-  1. candidates  = training structures with the same formula, or the same formula shape with the
-                   elements swapped (only those with the formula's atom count)
-  2. shape filter = keep candidates whose tile shape (hexagonal / rectangular) matches the CNN's
-  3. pick        = the candidate whose sides a, b are closest to the CNN's predicted sides
+  1. candidates  = ALL training structures with the same formula, or the same formula shape with
+                   the elements swapped. Nothing is thrown away (the formula may be the reduced one,
+                   so the real tile can hold 2x or 4x the atoms; and the CNN's shape can be wrong).
+  2. sort        = candidates whose tile shape (hexagonal / rectangular) matches the CNN's come first,
+                   then the ones whose sides a, b are closest to the CNN's predicted sides
+  3. pick        = the first candidate after sorting
   4. size        = resize a and b by the same factor, to a blend of the CNN's a and the template's a.
                    The blend weight w (0 = template only, 1 = CNN only) is CHOSEN ON VALIDATION ONLY.
   5. write       = submission files for test, the v1 prediction per image as answer text
-                   (predictions_v1.csv) and the top-10 candidates per image, already resized
+                   (predictions_v1.csv) and the top-30 candidates per image, already resized
                    (candidates_ranked.csv, input for 06 and 07)
 
 Validation images only get templates from the OTHER training materials (never their own answer).
@@ -72,7 +74,9 @@ top_cands, picks = [], []
 for r in tqdm(rows, desc="candidates"):
     fam = shape_family(r["pred_gamma"])
     cands = r["pool"].candidates(r["formula"], family=fam)
-    cands.sort(key=lambda c: side_distance(c[1], r["pred_a"], r["pred_b"]))
+    # shape first (CNN's guessed family on top), then closest sides
+    cands.sort(key=lambda c: (shape_family(c[1].lattice.angles[2]) != fam,
+                              side_distance(c[1], r["pred_a"], r["pred_b"])))
     top_cands.append(cands[:TOP_K])
     picks.append(cands[0][1] if cands else None)
 n_none = sum(p is None for p in picks)
@@ -122,8 +126,9 @@ for split in ["val", "test"]:
         summary.append(dict(split=split, sizing=name, **m))
 summary = pd.DataFrame(summary).round(4)
 summary.to_csv(OUT / "summary.csv", index=False)
-print("\n=== v1: CNN shape filter + closest-size template (targets: MAE_a < 0.3, RMSD < 0.1) ===")
+print("\n=== v1 (no filters, sorted by shape then size) (targets: MAE_a < 0.3, RMSD < 0.1) ===")
 print(summary.to_string(index=False))
+print("previous v1 on val: match 0.5587, RMSD 0.1307, MAE_a 0.357")
 print("baseline on test: match 0.46, RMSD 0.155, MAE_a 0.51")
 
 # ------------------------------------------------------------------ candidates + v1 predictions as text
