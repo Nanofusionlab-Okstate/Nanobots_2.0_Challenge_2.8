@@ -1,0 +1,3 @@
+split,images,match_rate,rmsd_matched,MAE_a
+val,315,0.9302,0.0709,0.0598
+test,352,0.946,0.0737,0.0838

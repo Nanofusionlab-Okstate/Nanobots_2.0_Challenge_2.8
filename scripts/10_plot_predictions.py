@@ -8,10 +8,12 @@ Each figure has four panels:
   4. side view: atom heights in the true structure vs ours (the microscope cannot see these)
 The title gives the true and predicted tile (a, b, gamma), the RMSD and whether it matched.
 
-Run from the project folder (after 07, or after 05):
-  python scripts/10_plot_predictions.py                       # 6 random validation images
+Run from the project folder (after 07; v4 also needs 13):
+  python scripts/10_plot_predictions.py                       # 6 random validation images (v4)
   python scripts/10_plot_predictions.py --which worst --n 8   # the 8 lowest physics scores
-  python scripts/10_plot_predictions.py --ids MoSSe-de7ac5fc6945_1x1x1_001
+  python scripts/10_plot_predictions.py --which failed --n 10 # 10 images that did NOT match
+  python scripts/10_plot_predictions.py --ids Se2W2-397012b6f7e4_1x1x1_001   # specific images
+  python scripts/10_plot_predictions.py --version v3          # an earlier version
 Outputs go to outputs/10_plot_predictions/  (one PNG per image)
 """
 import argparse
@@ -33,19 +35,25 @@ OUT = ROOT / "outputs" / "10_plot_predictions"
 OUT.mkdir(parents=True, exist_ok=True)
 
 import src.stem_physics_check as psc
-from src.structure_utils import parse_answer
+from jarvis.core.atoms import Atoms
+from pymatgen.analysis.structure_matcher import StructureMatcher
+from src.structure_utils import parse_answer, atoms_to_answer
 
 p = argparse.ArgumentParser()
 p.add_argument("--split", default="val", choices=["val", "test"])
-p.add_argument("--which", default="random", choices=["random", "worst", "best"])
+p.add_argument("--which", default="random", choices=["random", "worst", "best", "failed"])
 p.add_argument("--n", type=int, default=6)
 p.add_argument("--ids", nargs="*", default=None)
-p.add_argument("--version", default="v2", help="v1, v2a or v2 (from 07); v1 only if 07 has not run")
+p.add_argument("--version", default="v4", help="v4 (final, needs 13), v3, v2, v2a or v1")
+p.add_argument("--margin", type=float, default=0.1, help="v4 only: the energy margin 13 chose on VAL")
 args = p.parse_args()
+
+MATCHER = StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3)
 
 # ------------------------------------------------------------------ predictions and truth
 f07 = ROOT / "outputs" / "07_physics_check" / "physics_check_per_image.csv"
 f05 = ROOT / "outputs" / "05_build_candidates" / "predictions_v1.csv"
+f13 = ROOT / "outputs" / "13_energy_pick" / "energy_per_image.csv"
 if f07.exists():
     pred = pd.read_csv(f07)
     col = args.version
@@ -53,6 +61,22 @@ else:
     pred = pd.read_csv(f05).rename(columns={"prediction": "v1"})
     col = "v1"
     print("07 has not run yet: showing v1 predictions from 05")
+
+if col == "v4":
+    if not f13.exists():
+        raise SystemExit("--version v4 needs 13_energy_pick (run 13 first), or use --version v3")
+    # v4 = v3 structure with the element order 13 picked by energy (same margin rule as 13)
+    e13 = pd.read_csv(f13)
+    v4_text = {}
+    v3 = dict(zip(pred.id, pred.v3))
+    for i, g in e13.groupby("id", sort=False):
+        g = g.reset_index(drop=True)
+        best = g.energy.idxmin() if g.energy.notna().all() else 0
+        k = best if g.energy[0] - g.energy[best] > args.margin else 0
+        a = parse_answer(v3[i])
+        v4_text[i] = atoms_to_answer(Atoms(lattice_mat=a.lattice_mat, coords=a.frac_coords,
+                                           elements=g.elements[k].split(), cartesian=False))
+    pred["v4"] = pred.id.map(v4_text).fillna(pred.v3)
 
 DATA = ROOT / "data" / "c2db_stem" / "data"
 images, truth = {}, {}
@@ -65,20 +89,31 @@ for split in ["train", "test"]:
         images[r["id"]] = np.array(Image.open(io.BytesIO(raw)).convert("L"), dtype=float)
         truth[r["id"]] = r["answer"]
 
+# which physics score belongs to the chosen version
+SCORE_COL = {"v1": "score_v1", "v2a": "score_best", "v2": "score_refined", "v3": "score_v3", "v4": "score_v3"}
 if args.ids:
     ids = args.ids
+    missing = [i for i in ids if i not in images]
+    if missing:
+        raise SystemExit(f"not among the validation/test predictions: {missing}")
 else:
     cand = pred[pred.split == args.split]
     if args.which == "random":
         ids = cand.sample(min(args.n, len(cand)), random_state=0).id.tolist()
+    elif args.which == "failed":
+        ok = []
+        for _, r in cand.iterrows():
+            d = MATCHER.get_rms_dist(parse_answer(r[col]).pymatgen_converter(),
+                                     parse_answer(truth[r.id]).pymatgen_converter())
+            ok.append(d is not None)
+        failed = cand[~np.array(ok)]
+        print(f"{len(failed)} of {len(cand)} {args.split} images did not match ({col})")
+        ids = failed.sample(min(args.n, len(failed)), random_state=0).id.tolist()
     else:
-        score_col = "score_refined" if "score_refined" in cand else None
-        if score_col is None:
+        score_col = SCORE_COL.get(col)
+        if score_col not in cand:
             raise SystemExit("--which best/worst needs 07's physics scores; run 07 first")
         ids = cand.sort_values(score_col, ascending=(args.which == "worst")).id.head(args.n).tolist()
-
-from pymatgen.analysis.structure_matcher import StructureMatcher
-MATCHER = StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3)
 
 
 # ------------------------------------------------------------------ geometry (same as the simulator)
@@ -163,7 +198,7 @@ def plot_one(img_id):
     ax[3].set_title("Side view: atom heights", fontsize=10)
     ax[3].axhline(0, color="gray", lw=0.5, ls=":")
 
-    ttl = (f"{img_id}   |   true a={st['cell'][0]:.2f} b={st['cell'][1]:.2f} γ={st['cell'][5]:.0f}°"
+    ttl = (f"{img_id} ({col})   |   true a={st['cell'][0]:.2f} b={st['cell'][1]:.2f} γ={st['cell'][5]:.0f}°"
            f"   ours a={a:.2f} b={b:.2f} γ={g:.0f}°   |   {match}")
     fig.suptitle(ttl, fontsize=10)
     fig.tight_layout()
