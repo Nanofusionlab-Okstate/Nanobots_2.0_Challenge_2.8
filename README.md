@@ -170,10 +170,10 @@ A one-command `run.sh`, `requirements.txt` and a Dockerfile are being added for 
 ## Team
 | Person | Role |
 |---|---|
-| Karishma | lead; pipeline code, experiments, submission |
-| Hasitha | models (CNN, VLM) |
+| Karishma | lead; pipeline code, experiments, submission, UI |
+| Haasitha | models (CNN, VLM) |
 | Evelyn | physics: forward STEM simulator and physics check |
-| Mehran | parallel CatBoost pipeline (atom count, lattice, ranking); report and video |
+| Mehran | atom count, lattice, ranking; report and video |
 | Famida, Naga | materials-domain analysis: Z-contrast, atom overlap, failure analysis |
 
 ## Credits and references
