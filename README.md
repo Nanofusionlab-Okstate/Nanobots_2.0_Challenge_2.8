@@ -53,22 +53,41 @@ gives the error in Å. *Lattice-a MAE* is scored separately, because the RMSD ov
 
 ---
 
-## 2. The problem, and why it is hard
+### Step 2 · Lattice detection: a CNN reads the repeating tile
+`scripts/03_train_lattice_cnn.py` → `outputs/03_train_lattice_cnn/` (`training_log.csv`, `summary.json`)
 
-A STEM image is a **top-down projection**. It shows where atom columns are in the plane and how heavy they
-are, but:
+The first step must find the **tile**: its side lengths a, b and the angle γ between them. Atoms repeat
+in a pattern, and a repeating pattern becomes sharp spots in the Fourier transform, so the network reads
+**two channels**: the image *and* its FFT power spectrum (the idea of Vasudevan et al., 2018).
 
-- **Heights (z) are invisible.** Every atom in a column projects onto the same spot.
-- **Light atoms are faint.** Brightness grows roughly with Z^1.7, so S, O or F next to W or Mo are weak.
-- **Different structures can look alike.** Polymorphs (for example 1T and 2H MoS₂) and element orderings
-  differ by a single shifted atom layer or a swapped pair of elements.
-- **The formula is reduced.** "NiBr" may mean a tile holding Ni₂Br₂, so the atom count is not given directly.
+| | |
+|---|---|
+| **Architecture** | ResNet-34 (`timm`, ≈ 21 M parameters), first layer changed to take 2 channels (image, log \|FFT\|), each 256 × 256; ImageNet-pretrained weights as the starting point |
+| **Two heads** | tile shape as a **class** (γ = 60°, 90°, 116°, 119°, 120° or "other") and a, b, γ by **regression** (standardised targets) |
+| **Loss** | cross-entropy (shape) + smooth L1 (a, b, γ) |
+| **Optimiser** | AdamW, weight decay 1e-4; one-cycle learning rate, peak 3 × 10⁻⁴; batch 64; bf16 mixed precision |
+| **Regularisation** | dropout 0.2 before the heads; augmentation that leaves a, b, γ unchanged: 90° rotations, flips, ±20 % contrast, noise |
+| **Data** | ≈ 2,840 training images; **315 validation images from 10 % of the materials** (split by material, so no material is in both) |
+| **Training length** | 60 epochs; no early stopping: the checkpoint with the lowest validation MAE(a) + MAE(b) + (1 − shape accuracy) is kept (**epoch 58**) |
+| **Uncertainty** | at prediction, 20 Monte-Carlo dropout passes are averaged; their spread is the uncertainty of a and b |
+| **Compute** | NVIDIA RTX 5090: **1.7 minutes** for all 60 epochs (≈ 2 s per epoch) |
 
-Recovering a 3D structure from a 2D projection is an *inverse problem*: many structures fit the same image.
-Our approach is to combine what the image *can* tell us (the lattice, the in-plane pattern) with physics
-that fills in what it *cannot* (heights, element order).
+![Lattice CNN training](docs/figures/cnn_training.png)
 
----
+*Training loss (cross-entropy + smooth L1) falls from 2.17 to 0.29. On validation, the error of a and b
+falls from about 1.0 Å to 0.30 / 0.34 Å and the tile-shape accuracy rises from 34 % to 80 %; both level off
+after about epoch 40, so longer training would add little. The log records the validation errors, not a
+validation loss. Dashed line: the kept checkpoint (epoch 58).*
+
+**Result of the CNN alone** (kept checkpoint, 20 MC-dropout passes):
+
+| | shape accuracy | MAE a | MAE b | MAE γ |
+|---|---|---|---|---|
+| validation (315) | 79.7 % | 0.297 Å | 0.348 Å | 1.76° |
+| test (352) | 78.7 % | 0.322 Å | 0.328 Å | 1.53° |
+
+The CNN gives the **starting tile**. Step 3 then refines a, b, γ against the image by forward simulation,
+which brings the test error of a from 0.32 Å down to 0.13 Å, and the final pipeline to **0.084 Å**.
 
 ## 3. The physics behind the pipeline
 
