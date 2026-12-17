@@ -409,11 +409,10 @@ The CNN trains in minutes; the polymorph check over all 667 validation and test 
 
 | Member | Role |
 |---|---|
-| Karishma | Team lead, pipeline and code |
-| Hasitha | Models |
+| Karishma | Team lead, Trained Models,pipeline and code |
 | Evelyn | Forward STEM simulation (`src/stem_physics_check.py`) |
-| Mehran | Parallel CatBoost pipeline, report and video |
-| Famida, Naga | Domain analysis: failure triage, structure priors |
+| Mehran | Parallel CatBoost pipeline and domian analysis|
+| Famida, Naga, Prathmesh | Domain analysis: failure triage, structure priors,report and video  |
 
 Challenge by Kamal Choudhary (NIST / Johns Hopkins University). Dataset from C2DB via the MicroscopyGPT
 work. We thank the Mic Hackathon 3 organizers.
