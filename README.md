@@ -231,7 +231,9 @@ Validation and test agree closely at every stage, as expected when nothing was t
 - **Batch tab:** many images at once (formula at the start of each file name), with one zip of all results.
 
 **Demo:** from a test image to the crystal structure, step by step (70 s).
+
 https://github.com/user-attachments/assets/263391a7-dd30-4cc2-97f7-fab013a513d3
+
 ```bash
 python app.py            # http://localhost:7860
 python app.py --share    # also prints a temporary public link
