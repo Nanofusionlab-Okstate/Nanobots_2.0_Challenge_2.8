@@ -4,36 +4,41 @@
 **Team Nanobots 2.0 · Mic Hackathon 3, Challenge 2.8 "Predicting atomic structure from STEM images" ·
 Dec 15–17, 2026 · Oklahoma State University**
 
-Given a simulated HAADF-STEM image of a 2D material and its chemical formula, our pipeline predicts the
-complete crystal structure: the lattice (a, b, c, α, β, γ), the element on every site and the fractional
-coordinates (x, y, z) of every atom, written as CIF / POSCAR.
+The challenge covers a broad range of 2D materials from the C2DB database: transition-metal
+dichalcogenides (MoS₂, WSe₂, TaSe₂), Janus layers (MoSSe), MXenes (Nb₂CO₂, Zr₂CF₂), metal halides (NiBr₂,
+CoSeI) and many other structure types. For each material we receive a simulated HAADF-STEM image and its
+chemical formula, and our pipeline predicts the complete crystal structure: the lattice (a, b, c, α, β, γ),
+the element on every site and the fractional coordinates (x, y, z) of every atom, written as CIF / POSCAR.
+Data: 3,155 training images and 352 test images.
 
 <img width="2896" height="2956" alt="Pipeline architecture" src="https://github.com/user-attachments/assets/ed6cd070-e54f-456c-bd17-567f53ae0361" />
 
-*One simulated MoS₂ image through the pipeline; step numbers as in Section 4. Row 1 reads the image and
-matches it to known structures, row 2 refines the best match, row 3 shows the result. The image, its FFT, the
+*How the pipeline works, shown on one example: a simulated HAADF-STEM image of 2H-MoS₂. The same steps run
+on every material in the dataset; step numbers as in Section 3. Row 1 reads the image and matches it to known
+structures, row 2 refines the best match, row 3 shows the result. For this example, the image, its FFT, the
 simulated images and their match scores are computed with our forward model; atom views, energy levels and
-the language-model block are schematic. Error by stage: test RMSD after each added step (lookup = organizers'
-formula-lookup baseline; height relaxation, step 6, was added before the polymorph check, step 5).*
+the language-model block are schematic. "Error by stage" and "Key numbers" are for the full test set
+(352 images, many materials); lookup = organizers' formula-lookup baseline; height relaxation (Step 6) was
+added before the polymorph check (Step 5).*
+
+**▶ Demo video and web app:** [Section 10](#10-the-web-app) · **Run it:** [Section 8](#8-how-to-run-it) · **Trained weights:** [release](https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8/releases/tag/challenge-2.8-final)
 
 ---
 
 ## Contents
 1. [Results at a glance](#1-results-at-a-glance)
 2. [The problem, and why it is hard](#2-the-problem-and-why-it-is-hard)
-3. [The physics behind the pipeline](#3-the-physics-behind-the-pipeline)
-4. [The pipeline, step by step](#4-the-pipeline-step-by-step)
+3. [The pipeline, step by step](#3-the-pipeline-step-by-step)
+4. [The physics behind the pipeline](#4-the-physics-behind-the-pipeline)
 5. [How we got here: from baseline to final](#5-how-we-got-here-from-baseline-to-final)
-6. [Is the score real? Honesty checks](#6-is-the-score-real-honesty-checks)
-7. [Where the remaining error comes from](#7-where-the-remaining-error-comes-from)
-8. [The web app](#8-the-web-app)
+6. [Why we stop here: what limits further improvement](#6-why-we-stop-here-what-limits-further-improvement)
+7. [Is the score real? Honesty checks](#7-is-the-score-real-honesty-checks)
+8. [How to run it](#8-how-to-run-it)
 9. [Repository structure](#9-repository-structure)
-10. [How to run it](#10-how-to-run-it)
+10. [The web app](#10-the-web-app)
 11. [Libraries and compute](#11-libraries-and-compute)
-12. [What we tried that did not make the final pipeline](#12-what-we-tried-that-did-not-make-the-final-pipeline)
-13. [Limitations](#13-limitations)
-14. [References](#14-references)
-15. [Team](#15-team)
+12. [References](#12-references)
+13. [Team](#13-team)
 
 ---
 
@@ -42,12 +47,12 @@ formula-lookup baseline; height relaxation, step 6, was added before the polymor
 Test set: 352 held-out images, never used for any decision. Scored exactly like the JARVIS-Leaderboard
 (pymatgen `StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3)`).
 
-| | Organizers' baseline | Current Method |  Target   |
+| | Organizers' baseline | **Our pipeline** | Challenge target |
 |---|---|---|---|
-| Structures matched | 46.0 % | 95.2 % | – |
-| RMSD (leaderboard, normalized) | 0.155 | 0.040| < 0.1 ✅ |
-| RMSD in Å (mean / median) | – | 0.15 Å / 0.06 Å | – |
-| Lattice a, mean absolute error | 0.51 Å | 0.084 Å | < 0.3 Å ✅ |
+| Structures matched | 46.0 % | **95.2 %** | – |
+| RMSD (leaderboard, normalized) | 0.155 | **0.040** | < 0.1 ✅ |
+| RMSD in Å (mean / median) | – | **0.15 Å / 0.06 Å** | – |
+| Lattice a, mean absolute error | 0.51 Å | **0.084 Å** | < 0.3 Å ✅ |
 
 - **Match rate:** share of images whose predicted structure can be superimposed on the true one.
 - **RMSD:** root-mean-square distance between predicted and true atoms after that superposition, divided by
@@ -74,26 +79,7 @@ with physics that supplies what it *cannot* (atom heights and element order).
 
 ---
 
-## 3. The physics behind the pipeline
-
-| Physics | Where we use it | What it gives us |
-|---|---|---|
-| **Fourier transform of a periodic image** | Lattice detection (Step 2) | A periodic lattice produces sharp spots (the reciprocal lattice); their spacing and angles give a, b and γ |
-| **Incoherent Z-contrast (HAADF) imaging**: I(r) ∝ Σᵢ Zᵢ^1.7 · P(r − rᵢ) | Forward simulation (Step 3) | The image any candidate structure would produce, to compare with the measured one |
-| **Normalized cross-correlation** (the "match score": Pearson correlation of pixel values) | Steps 3–5 | A brightness- and contrast-independent measure of agreement (1 = identical) |
-| **Crystal prototypes and isostructural substitution** | Template library (Step 3) | Many 2D materials share a structure type (MoS₂, WSe₂, …), so a known prototype with the elements substituted is a strong starting point |
-| **Polymorphism** (same formula, different arrangement: 1T vs 2H, Janus orderings) | Polymorph check (Step 5) | All arrangements are compared with the image; the one that explains it best is kept |
-| **Interatomic potential energy** (MACE-MP-0, trained on DFT data) | Element order (Step 4), height relaxation (Step 6) | Where the image is silent, the lowest-energy configuration is the most likely: which element occupies which site, and how high each atom sits |
-
-**How the physics reached the targets** (test set):
-- **Forward simulation** turned the CNN's lattice estimate into a fitted lattice: MAE(a) 0.304 Å → 0.129 Å.
-- **The energy model** corrected element swaps the image cannot resolve: match rate 87.2 % → 93.5 %.
-- **The polymorph check and height relaxation** removed the largest remaining errors (1T/2H mix-ups and
-  wrong heights): RMSD 0.074 → 0.040.
-
----
-
-## 4. The pipeline, step by step
+## 3. The pipeline, step by step
 
 **Input:** one image (256 × 256 pixels at 0.05 Å per pixel) and the chemical formula. Step numbers match the
 figure at the top and the web app. Each step ends with its **measured effect on the test set** (352 images);
@@ -215,6 +201,25 @@ set, never on the test set.**
 
 ---
 
+## 4. The physics behind the pipeline
+
+| Physics | Where we use it | What it gives us |
+|---|---|---|
+| **Fourier transform of a periodic image** | Lattice detection (Step 2) | A periodic lattice produces sharp spots (the reciprocal lattice); their spacing and angles give a, b and γ |
+| **Incoherent Z-contrast (HAADF) imaging**: I(r) ∝ Σᵢ Zᵢ^1.7 · P(r − rᵢ) | Forward simulation (Step 3) | The image any candidate structure would produce, to compare with the measured one |
+| **Normalized cross-correlation** (the "match score": Pearson correlation of pixel values) | Steps 3–5 | A brightness- and contrast-independent measure of agreement (1 = identical) |
+| **Crystal prototypes and isostructural substitution** | Template library (Step 3) | Many 2D materials share a structure type (MoS₂, WSe₂, …), so a known prototype with the elements substituted is a strong starting point |
+| **Polymorphism** (same formula, different arrangement: 1T vs 2H, Janus orderings) | Polymorph check (Step 5) | All arrangements are compared with the image; the one that explains it best is kept |
+| **Interatomic potential energy** (MACE-MP-0, trained on DFT data) | Element order (Step 4), height relaxation (Step 6) | Where the image is silent, the lowest-energy configuration is the most likely: which element occupies which site, and how high each atom sits |
+
+**How the physics reached the targets** (test set):
+- **Forward simulation** turned the CNN's lattice estimate into a fitted lattice: MAE(a) 0.304 Å → 0.129 Å.
+- **The energy model** corrected element swaps the image cannot resolve: match rate 87.2 % → 93.5 %.
+- **The polymorph check and height relaxation** removed the largest remaining errors (1T/2H mix-ups and
+  wrong heights): RMSD 0.074 → 0.040.
+
+---
+
 ## 5. How we got here: from baseline to final
 
 We added one stage at a time and kept it only if it improved the **validation** score.
@@ -239,12 +244,46 @@ Lessons along the way:
 - **Rank, don't filter.** Our first version filtered templates by the atom count in the formula. Because the
   formula is reduced, this discarded the right answer; ranking instead raised the match rate from 56 % to 84 %.
 - **Simulation beats guessing.** Comparing simulated images with the measured one fixed most lattice errors.
-- **Diagnose before adding.** The last two stages came from measuring *where* the error was (Section 7), not
+- **Diagnose before adding.** The last two stages came from measuring *where* the error was (Section 6), not
   from trying larger models.
 
 ---
 
-## 6. Is the score real? Honesty checks
+## 6. Why we stop here: what limits further improvement
+
+After the final stage, 95.2 % of test structures match (RMSD 0.040, MAE(a) 0.084 Å). The remaining error has
+clear causes, and most of them are limits of the **information in the image**, not of the models.
+
+**1. The error sits in a small tail.** The median error is **0.06 Å**, but the mean is **0.15 Å**: most
+structures are very close, and a few images with one misplaced atom layer pull the mean up.
+`scripts/18_diagnose_rmsd.py` showed (before the last two stages) that the worst 10 % of images carried
+≈ 80 % of the squared error, from two causes: a wrong polymorph and wrong heights. The polymorph check and the
+height relaxation were built for exactly these, and cut RMSD from 0.074 to 0.040.
+
+**2. Some polymorphs look almost the same in projection.** 1T and 2H (or two Janus orderings) differ by one
+shifted atom layer, often a light one (S, Se, O) next to a heavy metal, which contributes little intensity
+(∝ Z^1.7). On validation, the right arrangement was among the candidates for 269 of 309 images, but the
+match score ranked it first for only 183. Below a score difference of 0.002 the image cannot decide, so we
+keep our answer rather than switch on noise.
+
+**3. Heights are inferred, not observed.** A top view projects every column onto one spot, so z comes from
+the template and the energy model. Before the last two stages the in-plane error was ≈ 0.12 Å but the
+height error ≈ 0.21 Å; relaxation reduces this, but cannot measure it.
+
+**4. Known structure types only.** Answers are built from a library of known 2D prototypes. The right
+structure type exists in the library for 99.7 % of test images, so the library is not the bottleneck here,
+but a structure type absent from it (for example bulk SrTiO₃) cannot be proposed; the app then says so.
+
+**5. Simulated images only.** Training and testing used simulated single-layer HAADF images. Experimental
+images (noise, drift, sample thickness, defects) are harder; the app accepts them, but accuracy there has not
+been measured.
+
+**What could go further:** a dedicated polymorph classifier trained on the hard 1T/2H and Janus cases, and
+images with more information about light atoms and heights (for example ABF or tilt-series images).
+
+---
+
+## 7. Is the score real? Honesty checks
 
 `scripts/16_honesty_checks.py`
 
@@ -263,50 +302,37 @@ nothing was tuned on test.
 
 ---
 
-## 7. Where the remaining error comes from
-
-`scripts/18_diagnose_rmsd.py`
-
-- **Final error in Å:** mean **0.15 Å**, median **0.06 Å** per matched test image: half of the structures are
-  within 0.06 Å of the truth.
-- **The error is concentrated in a small tail.** Before the last two stages, about 80 % of matched test images
-  already had a mean 3D error of 0.07 Å, while the worst 10 % of images carried ≈ 80 % of the squared error.
-- **The tail had two causes:**
-  1. **Wrong polymorph** (1T vs 2H, or Janus ordering), mostly in 3-atom MX₂ / MXY layers: one atom layer
-     ≈ 1.8 Å off, still counted as "matched" by the tolerant matcher → addressed by the **polymorph check**.
-  2. **Wrong heights**, which a projection cannot show → reduced by the **height relaxation**.
-- In the plane, where the image carries information, the error was about **0.12 Å**; along z it was
-  **0.21 Å** (measured before the last two stages).
-
----
-
-## 8. The web app
-
-`app.py` (Gradio) runs the full pipeline on any image and shows each step on the user's own image.
-
-**Demo:** from a test image to the crystal structure, step by step (70 s).
-
-https://github.com/user-attachments/assets/263391a7-dd30-4cc2-97f7-fab013a513d3
-
-**Single image**
-- **Input:** PNG, JPG, TIFF, BMP or Gatan .dm3/.dm4 (pixel size read from the file); the chemical formula
-  (filled in from the file name when possible); the pixel size for other formats; optionally the
-  vision-language second opinion. Six high-confidence test images (match score ≥ 0.95) load with one click.
-- **Behind the scenes:** the six steps, each with a picture drawn on the uploaded image and a short
-  explanation (one plain sentence plus the technical detail): preprocessing, FFT with the CNN's lattice,
-  simulated candidates with match scores, image–simulation overlay, polymorph comparison, height change per
-  atom.
-- **Output:** lattice table, composition, Miller index, fractional coordinates of every atom, a confidence
-  badge from the match score, a CIF download, and four pictures (image with predicted atoms and cell, FFT,
-  simulated image, side view). For test images, the true structure is used to report the RMSD in Å.
-
-**Batch:** many images at once; the formula is read from each file name (`MoSe2.png`, `WSe2_03.tif`). The
-output is an overview table, one card per image and a single zip with all structures and pictures.
+## 8. How to run it
 
 ```bash
-python app.py            # http://localhost:7860
-python app.py --share    # also prints a temporary public link
+git clone https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8.git
+cd Nanobots_2.0_Challenge_2.8
+python -m venv .venv && source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   # GPU build of PyTorch
+pip install -r requirements.txt     # exact versions we used: requirements-lock.txt
+
+bash run.sh              # everything: download data, train, predict, write submission/
+QUICK=1 bash run.sh      # quick smoke test on 20 images
+NO_VLM=1 bash run.sh     # without the 7B vision-language model (no large GPU needed)
+DRY=1 bash run.sh        # only print the steps
+FORCE=1 bash run.sh      # redo every step (finished steps are normally skipped)
+python app.py            # the web app
 ```
+
+With Docker:
+```bash
+docker build -t stem2structure .
+docker run --gpus all --rm -v "$PWD/data:/app/data" -v "$PWD/models:/app/models" \
+           -v "$PWD/outputs:/app/outputs" -v "$PWD/submission:/app/submission" stem2structure
+```
+
+**Trained weights:** to skip training, download `best_model.pt` and `lora_adapter.zip` from the
+[release page](https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8/releases/tag/challenge-2.8-final),
+put `best_model.pt` in `outputs/03_train_lattice_cnn/` and unzip `lora_adapter.zip` into
+`outputs/12_finetune_vlm/`.
+
+**Note:** do not install `chgnet`. Scripts 13–15 use CHGNet instead of MACE when it is installed, and all our
+results use MACE-MP-0.
 
 ---
 
@@ -351,13 +377,13 @@ python app.py --share    # also prints a temporary public link
 | `00_export_images.py` | Saves the dataset images as ordinary picture files |
 | `01_baseline_formula_lookup.py` | Formula-only baseline (no image) |
 | `02_upper_bound_tests.py` | "What if" tests with the true answers, to see where points can be gained |
-| `04_predict_atom_count.py` | Atom-count predictor (explored, not used; Section 12) |
+| `04_predict_atom_count.py` | Atom-count predictor (explored; did not change the final match rate) |
 | `08_make_figures.py` | Figures for the report and slides |
 | `10_plot_predictions.py` | One picture per prediction (image, simulation, side view) |
 | `11_why_unmatched.py` | Sorts unmatched images by cause |
 | `14_energy_atom_count.py` | Atom count from energy (explored) |
-| `16_honesty_checks.py` | Re-scoring, leakage and image-blind checks (Section 6) |
-| `18_diagnose_rmsd.py` | Splits the error into in-plane / height / per-element (Section 7) |
+| `16_honesty_checks.py` | Re-scoring, leakage and image-blind checks (Section 7) |
+| `18_diagnose_rmsd.py` | Splits the error into in-plane / height / per-element (Section 6) |
 
 `outputs/` holds each step's results (summaries, score tables, per-image CSVs, figures), so every number in
 this README can be checked without running anything. Not in the repository (too large, or downloaded by
@@ -365,37 +391,33 @@ this README can be checked without running anything. Not in the repository (too 
 
 ---
 
-## 10. How to run it
+## 10. The web app
+
+`app.py` (Gradio) runs the full pipeline on any image and shows each step on the user's own image.
+
+**Demo:** from a test image to the crystal structure, step by step (70 s).
+
+https://github.com/user-attachments/assets/263391a7-dd30-4cc2-97f7-fab013a513d3
+
+**Single image**
+- **Input:** PNG, JPG, TIFF, BMP or Gatan .dm3/.dm4 (pixel size read from the file); the chemical formula
+  (filled in from the file name when possible); the pixel size for other formats; optionally the
+  vision-language second opinion. Six high-confidence test images (match score ≥ 0.95) load with one click.
+- **Behind the scenes:** the six steps, each with a picture drawn on the uploaded image and a short
+  explanation (one plain sentence plus the technical detail): preprocessing, FFT with the CNN's lattice,
+  simulated candidates with match scores, image–simulation overlay, polymorph comparison, height change per
+  atom.
+- **Output:** lattice table, composition, Miller index, fractional coordinates of every atom, a confidence
+  badge from the match score, a CIF download, and four pictures (image with predicted atoms and cell, FFT,
+  simulated image, side view). For test images, the true structure is used to report the RMSD in Å.
+
+**Batch:** many images at once; the formula is read from each file name (`MoSe2.png`, `WSe2_03.tif`). The
+output is an overview table, one card per image and a single zip with all structures and pictures.
 
 ```bash
-git clone https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8.git
-cd Nanobots_2.0_Challenge_2.8
-python -m venv .venv && source .venv/bin/activate
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   # GPU build of PyTorch
-pip install -r requirements.txt     # exact versions we used: requirements-lock.txt
-
-bash run.sh              # everything: download data, train, predict, write submission/
-QUICK=1 bash run.sh      # quick smoke test on 20 images
-NO_VLM=1 bash run.sh     # without the 7B vision-language model (no large GPU needed)
-DRY=1 bash run.sh        # only print the steps
-FORCE=1 bash run.sh      # redo every step (finished steps are normally skipped)
-python app.py            # the web app
+python app.py            # http://localhost:7860
+python app.py --share    # also prints a temporary public link
 ```
-
-With Docker:
-```bash
-docker build -t stem2structure .
-docker run --gpus all --rm -v "$PWD/data:/app/data" -v "$PWD/models:/app/models" \
-           -v "$PWD/outputs:/app/outputs" -v "$PWD/submission:/app/submission" stem2structure
-```
-
-**Trained weights:** to skip training, download `best_model.pt` and `lora_adapter.zip` from the
-[release page](https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8/releases/tag/challenge-2.8-final),
-put `best_model.pt` in `outputs/03_train_lattice_cnn/` and unzip `lora_adapter.zip` into
-`outputs/12_finetune_vlm/`.
-
-**Note:** do not install `chgnet`. Scripts 13–15 use CHGNet instead of MACE when it is installed, and all our
-results use MACE-MP-0.
 
 ---
 
@@ -421,20 +443,7 @@ results use MACE-MP-0.
 
 ---
 
-## 12. Limitations
-
-- **Known structure types only.** Answers are built from a library of known 2D prototypes. For a structure
-  type absent from the library (for example bulk SrTiO₃) the method cannot propose a structure, and the app
-  says so.
-- **Simulated images.** Trained and tested on simulated single-layer HAADF images. Experimental images (noise,
-  drift, thickness, defects) are harder; the app accepts them, but accuracy there has not been measured.
-- **Heights are inferred, not observed.** They come from the template and the energy model.
-- **Close polymorph calls.** For about a third of validation images where the right polymorph was available,
-  the image did not separate it clearly; a dedicated polymorph classifier could help.
-
----
-
-## 13. References
+## 12. References
 
 **Dataset and challenge**
 - C2DB STEM dataset (simulated images): [knc6/microscopygpt-c2db-stem on Hugging Face](https://huggingface.co/datasets/knc6/microscopygpt-c2db-stem)
@@ -463,7 +472,7 @@ results use MACE-MP-0.
 
 ---
 
-## 14. Team
+## 13. Team
 
 | Member | Role |
 |---|---|
