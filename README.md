@@ -10,6 +10,8 @@ fractional coordinates (x, y, z), written as CIF / POSCAR.
 
 ![Pipeline architecture](docs/figures/pipeline_architecture.png)
 
+*One simulated MoS₂ image through the pipeline. Step numbers are those of Section 4. Row 1 reads the image and matches it to known structures; row 2 refines the best match; row 3 shows the result. The image, its FFT, the simulated images and their match scores are computed with our forward model; atom views, energy levels and the language-model block are schematic. Error by stage: test RMSD after each added step (lookup = organizers' formula-lookup baseline; height relaxation, step 6, was added before the polymorph check, step 5). Key numbers: 352 held-out test images.*
+
 ---
 
 ## Contents
@@ -88,7 +90,8 @@ that fills in what it *cannot* (heights, element order).
 
 ## 4. The pipeline, step by step
 
-Input: one image (256 × 256 pixels, 0.05 Å per pixel) and the chemical formula.
+Input: one image (256 × 256 pixels, 0.05 Å per pixel) and the chemical formula. The step numbers are the
+same as in the figure at the top and in the web app.
 
 ### Step 1 · Image preprocessing
 The image is scaled to 0.05 Å per pixel and cut (or padded) to 256 × 256, the format of the training images.
@@ -129,15 +132,17 @@ Every distinct atom arrangement in the library with the same formula pattern, at
 arrangement if its match score is higher by more than 0.002.
 
 ### Step 6 · Height relaxation
-`scripts/17_relax_heights.py`
+`scripts/17_relax_heights.py` (chooses the setting), `scripts/19_polymorph_check.py` (applies it)
 The tile from the image stays fixed; MACE moves atoms **only along z** to their lowest-energy heights (BFGS,
 f_max = 0.05 eV/Å). The result is kept only if no atom moves more than 1.5 Å, which guards against a
 structure relaxing into something else.
 
 ### Output
-`scripts/09_make_submission.py` writes the two submission files in the AtomGen format:
+`scripts/19_polymorph_check.py` saves the final answer of every image; `scripts/09_make_submission.py` turns
+them into the two submission files in the AtomGen format:
 `AI-AtomGen-structure-c2db_stem-test-rmse.csv.zip` (full structures) and
 `AI-AtomGen-structure_a-c2db_stem-test-mae.csv.zip` (lattice a).
+The same folder holds unzipped `.csv` copies to read, `predictions_test.csv` and `scores.csv`.
 
 **Every threshold above (0.9, 30, 0.1 eV/atom, 0.05, 0.2 eV/atom, 0.002, 1.5 Å) was chosen on the
 validation set, never on the test set.**
@@ -160,6 +165,9 @@ We added one stage at a time, and kept each only if it improved the **validation
 | *Vision-language model alone, for comparison* | *76.8 %* | *0.091* | *0.340 Å* | *82.9 %* | *0.104* | *0.290 Å* |
 
 Validation: 315 images held out from training, split **by material**. Test: 352 images.
+`python scripts/09_make_submission.py` re-scores every stage and writes this table to
+`outputs/09_make_submission/stages.csv` (the baseline comes from `01_baseline_formula_lookup.py`, the
+height-relaxation-only row from `17_relax_heights.py`, the language model alone from `12_finetune_vlm.py`).
 
 Key lessons along the way:
 - **Sort, don't filter.** Our first version filtered templates by the atom count in the formula. Because the
@@ -180,11 +188,11 @@ Key lessons along the way:
 | Re-score the submitted file from scratch (truth read from the dataset, fresh matcher) | Identical numbers |
 | Test materials that also appear in training | **0 of 352** |
 | Guess from the formula alone, without the image | 41–45 % matched (≈ the organizers' baseline) |
-| Test formulas never seen in training (157 images) | 94.9 % matched* |
-| Test images with no structural copy in training (239 images) | 93.3 % matched* (formula-only: 29 %) |
+| Test formulas never seen in training (157 images) | 94.3 % matched (formula-only: 38 %) |
+| Test images with no structural copy in training (239 images) | 93.7 % matched (formula-only: 29 %) |
 | Right structure type exists in our library ("ceiling") | 99.7 % |
 
-\*Measured on the pipeline before the last two stages (height relaxation and polymorph check).
+All rows are measured on the submitted (final) files.
 
 So the gain over the baseline comes from **reading the image**, not from memorising the training set.
 Validation and test agree closely at every stage, as expected when nothing was tuned on test.
@@ -195,13 +203,16 @@ Validation and test agree closely at every stage, as expected when nothing was t
 
 `scripts/18_diagnose_rmsd.py`
 
-- **Most images are already very accurate.** About 80 % of matched test images have a mean 3D error of
-  **0.07 Å**. The average is pulled up by a small tail: the worst 10 % of images carry ~80 % of the squared error.
+- **Final result in Å:** mean **0.15 Å**, median **0.06 Å** per matched test image: half the structures are
+  within 0.06 Å of the truth.
+- **Before the last two stages, most images were already accurate.** About 80 % of matched test images had a
+  mean 3D error of **0.07 Å**. The average is pulled up by a small tail: the worst 10 % of images carry ~80 % of the squared error.
 - **The tail was two problems:**
   1. **Wrong polymorph** (1T vs 2H, or Janus ordering), mostly in 3-atom MX₂ / MXY layers: one atom layer
      ~1.8 Å off, still counted as "matched" by the tolerant matcher. → fixed by the **polymorph check**.
   2. **Wrong heights**, which a projection cannot show. → reduced by the **height relaxation**.
-- In the plane, where the image has information, the error is about **0.12 Å**.
+- In the plane, where the image has information, the error was about **0.12 Å** (heights: 0.21 Å),
+  measured before the last two stages.
 
 ---
 
@@ -246,7 +257,8 @@ python app.py --share    # also prints a temporary public link
 │   ├── structure_utils.py     reading/writing structures, scoring like the leaderboard, submission files
 │   └── predict_one.py         the full pipeline for one image (used by the app)
 ├── scripts/                   numbered in the order they were written
-├── submission/                the two files we submitted
+├── submission/                the two files we submitted (+ readable .csv copies and scores)
+├── outputs/                   results of every step: summaries, score tables, figures
 └── docs/figures/              figures used in this README
 ```
 
@@ -262,7 +274,7 @@ python app.py --share    # also prints a temporary public link
 | `15_add_vlm_candidate.py` | Adds the VLM answer as a checked candidate | `outputs/15_…/` |
 | `17_relax_heights.py` | Height relaxation with MACE (z only, guarded) | `outputs/17_…/` |
 | `19_polymorph_check.py` | Compares all polymorphs with the image, then relaxes heights | `outputs/19_…/` |
-| `09_make_submission.py` | Writes the two AtomGen submission files | `submission/` |
+| `09_make_submission.py` | Writes the submission files; scores every stage | `submission/`, `outputs/09_…/stages.csv` |
 
 ### Analysis and supporting scripts
 
@@ -274,14 +286,15 @@ python app.py --share    # also prints a temporary public link
 | `04_predict_atom_count.py` | Atom-count predictor (explored, not used; Section 12) |
 | `08_make_figures.py` | Figures for this README and the slides |
 | `10_plot_predictions.py` | One picture per prediction (image, simulation, side view) |
-| `11_unmatched_data.py` | Sorts unmatched images by cause |
+| `11_why_unmatched.py` | Sorts unmatched images by cause |
 | `14_energy_atom_count.py` | Atom count from energy (explored) |
 | `16_honesty_checks.py` | Re-scoring, leakage and image-blind checks (Section 6) |
 | `18_diagnose_rmsd.py` | Splits the error into in-plane / height / per-element (Section 7) |
 
-Not in the repository (too large, downloaded or created by `run.sh`): `data/` (dataset), `models/`
-(base VLM), `outputs/` (intermediate results). The trained CNN weights and the LoRA adapter are attached to
-the GitHub Release.
+`outputs/` holds each step's results (summary text, score tables, per-image CSVs, figures), so every number
+in this README can be checked without running anything. Not in the repository (too large, or downloaded by
+`run.sh`): `data/` (dataset), `models/` (base VLM), model weights, the exported image files. The trained CNN
+weights and the LoRA adapter are attached to the GitHub Release.
 
 ---
 
@@ -292,23 +305,28 @@ git clone https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8.gi
 cd Nanobots_2.0_Challenge_2.8
 python -m venv .venv && source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   # GPU build of PyTorch
-pip install -r requirements.txt
+pip install -r requirements.txt     # exact versions we used: requirements-lock.txt
 
 bash run.sh              # everything: download data, train, predict, write submission/
 QUICK=1 bash run.sh      # quick smoke test on 20 images
 NO_VLM=1 bash run.sh     # without the 7B vision-language model (no large GPU needed)
+DRY=1 bash run.sh        # only print the steps
+FORCE=1 bash run.sh      # redo every step (finished steps are normally skipped)
 python app.py            # the web app
 ```
 
 With Docker:
 ```bash
 docker build -t stem2structure .
-docker run --gpus all --rm -v "$PWD/data:/app/data" -v "$PWD/outputs:/app/outputs" \
-           -v "$PWD/submission:/app/submission" stem2structure
+docker run --gpus all --rm -v "$PWD/data:/app/data" -v "$PWD/models:/app/models" \
+           -v "$PWD/outputs:/app/outputs" -v "$PWD/submission:/app/submission" stem2structure
 ```
 
 To skip training, download `best_model.pt` and the LoRA adapter from the GitHub Release into
 `outputs/03_train_lattice_cnn/` and `outputs/12_finetune_vlm/lora_adapter/`.
+
+Note: do not install `chgnet`. Scripts 13–15 use CHGNet instead of MACE when it is installed, and all our
+results use MACE-MP-0.
 
 ---
 
