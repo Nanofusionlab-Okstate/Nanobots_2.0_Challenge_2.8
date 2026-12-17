@@ -53,7 +53,7 @@ gives the error in Å. *Lattice-a MAE* is scored separately, because the RMSD ov
 
 ---
 
-### Step 2 · Lattice detection: a CNN reads the repeating tile
+### 2 · Lattice detection: a CNN reads the repeating tile
 `scripts/03_train_lattice_cnn.py` → `outputs/03_train_lattice_cnn/` (`training_log.csv`, `summary.json`)
 
 The first step must find the **tile**: its side lengths a, b and the angle γ between them. Atoms repeat
