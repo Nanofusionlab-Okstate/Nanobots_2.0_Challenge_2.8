@@ -1,0 +1,9 @@
+split,version,n,MAE_a,match_rate,rmsd_matched,mean_physics_score
+val,v1  (05: CNN + closest template),315,0.2651,0.8381,0.147,0.7088
+val,v2a (best candidate by physics score),315,0.25,0.8508,0.1112,0.775
+val,"v2  (v2a + refined a, b, gamma)",315,0.1159,0.854,0.1122,0.8969
+val,v3  (v2 + rescue of low scores),315,0.0872,0.8825,0.0869,0.9479
+test,v1  (05: CNN + closest template),352,0.3035,0.8267,0.1339,0.7292
+test,v2a (best candidate by physics score),352,0.2759,0.8381,0.1128,0.7792
+test,"v2  (v2a + refined a, b, gamma)",352,0.1361,0.8523,0.1159,0.9021
+test,v3  (v2 + rescue of low scores),352,0.1285,0.8722,0.0995,0.9412

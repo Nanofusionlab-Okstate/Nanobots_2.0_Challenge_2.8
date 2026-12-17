@@ -1,0 +1,35 @@
+{
+  "results": {
+    "val": {
+      "shape_accuracy": 0.7968253968253968,
+      "MAE_a": 0.29692456126213074,
+      "MAE_b": 0.3479168713092804,
+      "MAE_gamma": 1.7564532083178324
+    },
+    "test": {
+      "shape_accuracy": 0.7869318181818182,
+      "MAE_a": 0.32208696007728577,
+      "MAE_b": 0.3275154232978821,
+      "MAE_gamma": 1.5348336046392268
+    }
+  },
+  "classes": [
+    60,
+    90,
+    116,
+    119,
+    120
+  ],
+  "args": {
+    "model": "resnet34",
+    "epochs": 60,
+    "batch": 64,
+    "lr": 0.0003,
+    "val_fraction": 0.1,
+    "min_class_count": 15,
+    "mc_passes": 20,
+    "no_pretrained": false,
+    "fast": false,
+    "seed": 0
+  }
+}

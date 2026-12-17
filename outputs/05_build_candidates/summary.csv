@@ -1,0 +1,7 @@
+split,sizing,MAE_a,match_rate,rmsd_matched
+val,template size,0.2663,0.8381,0.1473
+val,CNN size,0.2989,0.8349,0.1468
+val,blend w=0.0,0.2663,0.8381,0.1473
+test,template size,0.305,0.8324,0.1342
+test,CNN size,0.3254,0.8324,0.1342
+test,blend w=0.0,0.305,0.8324,0.1342

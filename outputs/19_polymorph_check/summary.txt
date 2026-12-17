@@ -1,0 +1,17 @@
+DIAGNOSTIC on VALIDATION (uses the truth; not used for the decision)
+  images with at least one alternative arrangement: 309 of 315
+  right arrangement among ours + alternatives:      269
+  ... and NCC ranks it first:                       183
+
+delta grid (switch if best alternative's NCC > ours + delta; inf = never switch)
+ delta  val_match  val_RMSD  val_switched  test_match  test_RMSD  test_switched
+ 0.000     0.8921    0.0523           105      0.9091     0.0458            128
+ 0.002     0.9302    0.0434            38      0.9517     0.0394             53
+ 0.005     0.9333    0.0464            25      0.9517     0.0408             46
+ 0.010     0.9333    0.0476            19      0.9517     0.0410             40
+ 0.020     0.9333    0.0473            18      0.9489     0.0440             31
+ 0.050     0.9333    0.0507             8      0.9432     0.0486             14
+ 0.100     0.9302    0.0491             4      0.9432     0.0493              8
+   inf     0.9302    0.0516             0      0.9432     0.0526              0
+
+chosen on VALIDATION: delta = 0.002

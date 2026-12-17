@@ -1,0 +1,6 @@
+bucket,val,test,val (% of all images),test (% of all images)
+wrong atom count,11,11,3.5,3.1
+wrong elements,0,0,0.0,0.0
+wrong tile,7,6,2.2,1.7
+elements swapped,4,1,1.3,0.3
+wrong heights/positions,3,5,1.0,1.4

@@ -1,0 +1,21 @@
+Test images checked: 352
+
+1. OUR SUBMISSION, re-scored from scratch
+   match rate 95.2% | RMSD (matched only) 0.0395 | MAE a 0.0838 Å
+
+2. OVERLAP WITH TRAINING
+   test materials whose id also appears in train: 0
+   test formulas seen in train:                   55.4%
+   test structures already in train (same formula + same structure):32.1%
+
+3. IMAGE-BLIND GUESS (formula only, no image)
+   first template in library order: 40.6%
+   random template (expected):      44.6%
+
+4. CEILING: some template among the first 60 matches: 99.7%
+
+5. OUR MATCH RATE BY GROUP
+   formula_in_train = False: 157 images, our match 94.3%, image-blind first 38.2%
+   formula_in_train = True : 195 images, our match 95.9%, image-blind first 42.6%
+   exact_copy_in_train = False: 239 images, our match 93.7%, image-blind first 28.9%
+   exact_copy_in_train = True : 113 images, our match 98.2%, image-blind first 65.5%

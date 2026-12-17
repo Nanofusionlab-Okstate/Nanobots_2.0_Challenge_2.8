@@ -1,0 +1,3 @@
+split,images,v4_match,v5_match,switched
+val,315,0.9206,0.927,2
+test,352,0.9347,0.9318,3

@@ -1,0 +1,7 @@
+experiment,what,match_rate,rmsd_matched,mae_a
+E0,baseline (formula only),0.4602,0.1546,0.5099
+E1,+ true shape (gamma),0.6676,0.1871,0.5099
+E2,"+ true a, b, gamma",0.7045,0.1959,0.0
+E3,"+ true a, b, c, gamma",0.7045,0.1958,0.0
+E4,"best template, own lattice",0.9972,0.0289,0.358
+E5,best template + true lattice (ceiling),1.0,0.0293,0.0

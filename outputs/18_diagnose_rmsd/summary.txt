@@ -1,0 +1,87 @@
+Diagnosis of v6 (v5 + z relaxation, max move 1.5 A)
+
+=============== VAL  (315 images, 293 matched = 93.0%)
+1. DISTRIBUTION of RMSD (matched images)
+   normalized: mean 0.0516 | median 0.0173 | 90th pct 0.1865 | max 0.4776
+   in Angstrom: mean 0.210 | median 0.069 | 90th pct 0.734
+   share of all squared error from the worst 10% of images: 84%
+   10 worst:
+     Bi2Br2S2-9e8786952b94_1x1x1_001            BiSBr        atoms  6  RMSD 0.478 (2.08 A)  c err -2.72 A
+     Se2Tl2-625697b299d1_1x1x1_001              TlSe         atoms  4  RMSD 0.404 (1.73 A)  c err -1.61 A
+     Br2Ga2-5e74b3f59c30_1x1x1_001              GaBr         atoms  4  RMSD 0.400 (2.16 A)  c err -1.31 A
+     Cr2F2-29321554cfde_1x1x1_001               CrF          atoms  4  RMSD 0.398 (1.44 A)  c err -0.40 A
+     Ir2Se2-53337987551a_1x1x1_001              IrSe         atoms  4  RMSD 0.388 (1.44 A)  c err -2.43 A
+     O2Pt2-33a0441eb478_1x1x1_001               PtO          atoms  4  RMSD 0.358 (1.48 A)  c err +0.79 A
+     H2Na2S2-4175a1c2b529_1x1x1_001             NaHS         atoms  6  RMSD 0.332 (1.48 A)  c err +2.72 A
+     P2Si6-953b474c0323_1x1x1_001               Si3P         atoms  8  RMSD 0.318 (1.45 A)  c err +3.35 A
+     Pb2Se6-2ca0de31712d_1x1x1_001              PbSe3        atoms  8  RMSD 0.302 (1.28 A)  c err +0.08 A
+     Cl2Nb2-180f06e796b4_1x1x1_001              NbCl         atoms  4  RMSD 0.283 (1.18 A)  c err -1.31 A
+2. c (vacuum height)
+   MAE of c: 0.37 A   (c true: 15.0 to 26.1 A)
+   RMSD with the TRUE c, heights kept: 0.0505   (now 0.0516)
+3. WHAT-IF (same matched images)
+   our structure as it is:        0.0516  (0.210 A)
+   our positions in TRUE lattice: 0.0459   (baseline for the two lines below)
+   with PERFECT heights (z):      0.0239
+   with PERFECT in-plane (x, y):  0.0295
+4. PER ELEMENT (error per atom site, and share of all squared error) - top 12
+         sites  rms_A  share_%
+element                       
+Se         121  0.445   11.741
+Br         106  0.466   11.285
+O           98  0.429    8.851
+Si          14  1.097    8.257
+Cl         102  0.387    7.474
+S          122  0.351    7.355
+F           36  0.464    3.797
+Ga          12  0.794    3.714
+Ir           6  1.115    3.659
+Tl           5  1.218    3.638
+H           24  0.542    3.457
+Bi          12  0.746    3.278
+5. BY GROUP
+   formula in train = True : 315 images, match 93.0%, RMSD 0.0516 (0.210 A)
+
+=============== TEST  (352 images, 332 matched = 94.3%)
+1. DISTRIBUTION of RMSD (matched images)
+   normalized: mean 0.0527 | median 0.0194 | 90th pct 0.1861 | max 0.4592
+   in Angstrom: mean 0.209 | median 0.076 | 90th pct 0.679
+   share of all squared error from the worst 10% of images: 76%
+   10 worst:
+     Cl2S2Sn2-40442e0d3c28_1x1x1_001            SnSCl        atoms  6  RMSD 0.459 (1.93 A)  c err +1.23 A
+     I2S2Tl2-c8eaa504c957_1x1x1_001             TlSI         atoms  6  RMSD 0.449 (1.90 A)  c err -2.32 A
+     CaH2S2-6c8ab372da70_1x1x1_001              CaH2S2       atoms  5  RMSD 0.359 (1.45 A)  c err +0.25 A
+     Ni2Te6-cf941a69797b_1x1x1_001              NiTe3        atoms  8  RMSD 0.344 (1.38 A)  c err +1.23 A
+     Cd2F2-e125fc087224_1x1x1_001               CdF          atoms  4  RMSD 0.330 (1.21 A)  c err +0.00 A
+     Nb2S2-9de6bc41c8d9_1x1x1_001               NbS          atoms  4  RMSD 0.292 (1.20 A)  c err -0.35 A
+     I2Ni2-eef6595d4c78_1x1x1_001               NiI          atoms  4  RMSD 0.286 (1.19 A)  c err -0.94 A
+     As2Fe2Li2-99ebdf77e5a2_1x1x1_001           LiFeAs       atoms  6  RMSD 0.258 (0.91 A)  c err +2.36 A
+     Cd2Te2-ed3311682142_1x1x1_001              CdTe         atoms  4  RMSD 0.257 (1.17 A)  c err -1.02 A
+     F2Os2-63abc51956be_1x1x1_001               OsF          atoms  4  RMSD 0.244 (0.77 A)  c err +0.00 A
+2. c (vacuum height)
+   MAE of c: 0.32 A   (c true: 15.0 to 27.7 A)
+   RMSD with the TRUE c, heights kept: 0.0513   (now 0.0527)
+3. WHAT-IF (same matched images)
+   our structure as it is:        0.0527  (0.209 A)
+   our positions in TRUE lattice: 0.0467   (baseline for the two lines below)
+   with PERFECT heights (z):      0.0241
+   with PERFECT in-plane (x, y):  0.0284
+4. PER ELEMENT (error per atom site, and share of all squared error) - top 12
+         sites  rms_A  share_%
+element                       
+S          119  0.527   15.018
+Cl         123  0.439   10.734
+I          123  0.402    9.013
+Te          95  0.444    8.496
+F           54  0.542    7.197
+H           34  0.682    7.179
+Se         144  0.302    5.960
+Ni          26  0.597    4.202
+Br         121  0.269    3.983
+O           91  0.309    3.943
+Sn           9  0.889    3.229
+Cd          11  0.650    2.112
+5. BY GROUP
+   formula in train = False: 157 images, match 94.3%, RMSD 0.0506 (0.193 A)
+   formula in train = True : 195 images, match 94.4%, RMSD 0.0543 (0.221 A)
+

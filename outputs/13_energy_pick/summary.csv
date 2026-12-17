@@ -1,0 +1,3 @@
+split,match_rate,rmsd_matched,MAE_a,switched
+val,0.9206,0.0844,0.0872,36
+test,0.9347,0.0929,0.1285,53

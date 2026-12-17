@@ -1,12 +1,44 @@
+# big files: never commit
 data/
 models/
-outputs/
+*.parquet
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+
+# outputs: keep the RESULTS (summaries, tables, figures) so anyone can check our numbers,
+# leave out bulky or temporary parts (weights, exported images, quick test runs)
+outputs/**
+!outputs/**/
+!outputs/**/*.txt
+!outputs/**/*.csv
+!outputs/**/*.png
+!outputs/**/*.json
+outputs/00_export_images/**
+outputs/12_finetune_vlm/lora_adapter/**
+outputs/12_finetune_vlm/checkpoint*/**
+outputs/app/**
+outputs/**/quick/**
+outputs/**/*.zip
+
+# environments and caches
 .venv/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-*.pt
-*.parquet
-*.safetensors
-*.zip
+.gradio/
+
+# internal backups of earlier submissions: keep on your computer, not on GitHub
+submission_v*/
 submission_old/
+*.zip
+!submission/*.zip
+
+# personal / secrets
+.env
+*.key
+outputs/10_plot_predictions/**
+outputs/app_test_images/**
