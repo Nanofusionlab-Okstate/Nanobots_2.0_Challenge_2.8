@@ -229,16 +229,8 @@ Validation and test agree closely at every stage, as expected when nothing was t
   (your image with our atoms, FFT, simulated image, side view). For test images, the true structure is used
   to show the real RMSD in Å.
 - **Batch tab:** many images at once (formula at the start of each file name), with one zip of all results.
-
-<!-- Add screenshots here, for example:
 **Demo:** from a test image to the crystal structure, step by step (70 s).
-
-
 https://github.com/user-attachments/assets/263391a7-dd30-4cc2-97f7-fab013a513d3
-
-
--->
-
 ```bash
 python app.py            # http://localhost:7860
 python app.py --share    # also prints a temporary public link
