@@ -1,0 +1,29 @@
+# Python 3.11 or newer. For the exact versions we used, see requirements-lock.txt (pip freeze).
+# GPU: install the CUDA build of PyTorch FIRST, e.g. for an RTX 50xx (CUDA 12.8):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch>=2.6
+torchvision
+timm                    # ResNet-34 for the lattice CNN (03)
+
+numpy
+pandas
+pyarrow                 # read the dataset's parquet files
+scipy                   # physics check: least-squares refinement
+scikit-learn            # 04 atom-count experiment
+pillow
+matplotlib
+tqdm
+
+pymatgen                # StructureMatcher (scoring), structures
+jarvis-tools            # Atoms / POSCAR in the leaderboard's format
+ase                     # relaxation driver (17, 19)
+mace-torch              # MACE-MP-0 small energies (13, 15, 17, 19)
+# Do NOT install chgnet: 13/14/15 use CHGNet instead of MACE when it is installed, and our results use MACE.
+
+transformers>=4.49      # Qwen2.5-VL (12, 15)
+peft                    # LoRA
+accelerate
+
+huggingface_hub[cli]    # `hf download` for data and base model
+gradio>=5               # demo app (app.py)
+ncempy                  # read Gatan .dm3 / .dm4 in the app

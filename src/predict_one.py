@@ -36,6 +36,8 @@ from src.templates import TemplatePool, shape_family, rescale
 
 TOP_K, K_CHECK, RESCUE_K, RESCUE_BELOW, ENERGY_MARGIN = 30, 3, 30, 0.9, 0.1
 VLM_DQ, VLM_MARGIN = 0.05, 0.2          # chosen on validation by 15_add_vlm_candidate.py
+POLY_DELTA, POLY_MAX_ALTS = 0.002, 8     # chosen on validation by 19_polymorph_check.py
+RELAX_MAX_MOVE = 1.5                     # chosen on validation by 17_relax_heights.py (z only)
 
 
 # ------------------------------------------------------------------ CNN (same as 03)
@@ -96,8 +98,8 @@ class Predictor:
         self.cnn.load_state_dict(ck["model"])
         self.cnn.eval()
 
-        train = pd.read_parquet(glob.glob(f"{ROOT}/data/c2db_stem/data/train-*.parquet")[0],
-                                columns=["id", "question", "answer"])
+        train = pd.concat([pd.read_parquet(f, columns=["id", "question", "answer"])
+                           for f in sorted(glob.glob(f"{ROOT}/data/c2db_stem/data/train-*.parquet"))])
         self.pool = TemplatePool(train.id, train.question.map(formula_from_question).tolist(),
                                  [parse_answer(t) for t in train.answer])
         self.energies = self._energy_model() if energy else None
@@ -167,11 +169,13 @@ class Predictor:
         img_u8 = np.clip(img, 0, 255).astype(np.uint8)
         img_f = img_u8.astype(float)
 
-        progress("1/4 CNN: reading the tile from the image")
+        trace = {}                                   # what each step saw and decided (for the app's pictures)
+        progress("1/6 CNN: reading the tile from the image")
         pa, pb, pg, shape_conf = self.tile(img_u8)
+        trace["cnn"] = dict(a=pa, b=pb, gamma=pg, shape_confidence=shape_conf)
         fam = shape_family(pg)
 
-        progress("2/4 template library: finding candidate structures")
+        progress("2/6 template library: finding candidate structures")
         cands = self.pool.candidates(formula, family=fam)
         if not cands:
             raise ValueError(f"no known structure with the formula pattern of {formula}")
@@ -183,7 +187,7 @@ class Predictor:
         cands = cands[:TOP_K]
         texts = [atoms_to_answer(rescale(t, t.lattice.abc[0])) for _, t, _ in cands]   # template size (w=0)
 
-        progress("3/4 physics check: simulating candidates and refining the tile")
+        progress("3/6 forward simulation: simulating known structures and comparing them with your image")
 
         def score(text):
             s = psc.parse_answer(text)
@@ -207,7 +211,7 @@ class Predictor:
         scored = [(*score(t), i) for i, t in enumerate(texts[:K_CHECK])]
         q, s, pose, i_best = max(scored, key=lambda x: x[0])
         q, s = refine(q, s, pose)
-        rescued = False
+        rescued, more = False, []
         if q < RESCUE_BELOW and len(texts) > K_CHECK:
             more = [(*score(t), i) for i, t in enumerate(texts[K_CHECK:RESCUE_K], start=K_CHECK)]
             q3, s3, p3, i3 = max(scored + more, key=lambda x: x[0])
@@ -216,20 +220,26 @@ class Predictor:
                 if q3 > q:
                     q, s, i_best, rescued = q3, s3, i3, True
         structure = parse_answer(to_text(s))
+        checked = scored + more                      # every candidate that was simulated
+        trace["candidates"] = [dict(template=self.pool.ids[cands[i][0]], how=cands[i][2], ncc=float(qq),
+                                    chosen=(i == i_best), text=texts[i]) for qq, _, _, i in checked]
+        trace["rescue_below"] = RESCUE_BELOW
 
-        progress("4/4 energy: choosing which element goes where")
+        progress("4/6 energy: choosing which element goes where")
         energy_switched = False
         if self.energies is not None:
             opts = swap_options(structure)
             if len(opts) > 1:
                 es = self.energies([o.pymatgen_converter() for o in opts])
                 k = int(np.argmin(es))
+                trace["energy"] = dict(orderings=[" ".join(o.elements) for o in opts], energies=[float(e) for e in es],
+                                       margin=ENERGY_MARGIN)
                 if es[0] - es[k] > ENERGY_MARGIN:
                     structure, energy_switched = opts[k], True
 
         vlm_used = False
         if use_vlm and self.energies is not None:
-            progress("5/5 VLM: asking the fine-tuned VLM and checking its answer")
+            progress("4b second opinion: asking the fine-tuned vision-language model and checking its answer")
             from pymatgen.core import Composition
             self.load_vlm()
             try:
@@ -249,9 +259,88 @@ class Predictor:
                 if qv >= q - VLM_DQ and ev[k] < e0 - VLM_MARGIN:
                     structure, q, vlm_used = vs[k], qv, True
 
+        progress("5/6 polymorph check: comparing every atom arrangement with the image")
+        alts, alt_ids = self.alternatives(structure, formula, with_ids=True)
+        poly = dict(n_alts=len(alts), switched=False, ncc_before=None, ncc_after=None)
+        if alts:
+            q_cur = score(atoms_to_answer(structure))[0]
+            q_alts = [score(atoms_to_answer(a))[0] for a in alts]
+            trace["polymorph"] = dict(ours=float(q_cur), ours_text=atoms_to_answer(structure),
+                                      alternatives=[dict(template=t, ncc=float(x), text=atoms_to_answer(a))
+                                                    for t, x, a in zip(alt_ids, q_alts, alts)],
+                                      delta=POLY_DELTA)
+            k = int(np.argmax(q_alts))
+            poly.update(ncc_before=q_cur, ncc_after=q_cur)
+            if q_alts[k] > q_cur + POLY_DELTA:
+                structure = alts[k]
+                q = max(q, q_alts[k])
+                poly.update(switched=True, ncc_after=q_alts[k])
+
+        progress("6/6 heights: relaxing atom heights with MACE (tile fixed)")
+        before = structure
+        structure, moved = self.relax_heights(structure)
+        trace["heights"] = dict(before=atoms_to_answer(before), after=atoms_to_answer(structure),
+                                moved=moved, limit=RELAX_MAX_MOVE)
+
         conf = "high" if q >= 0.95 else ("medium" if q >= 0.9 else "low")
         _, tmpl, how = cands[i_best]
         return dict(answer=atoms_to_answer(structure), structure=structure, score=float(q),
                     confidence=conf, cnn_tile=(pa, pb, pg), cnn_shape_confidence=shape_conf,
                     template=self.pool.ids[cands[i_best][0]], template_how=how,
-                    rescued=rescued, energy_switched=energy_switched, vlm_used=vlm_used)
+                    rescued=rescued, energy_switched=energy_switched, vlm_used=vlm_used,
+                    polymorph=poly, relax_moved=moved, trace=trace)
+
+    # -------------------------------------------------------------- step 5: polymorph check (as 19)
+    def alternatives(self, cur, formula, with_ids=False):
+        """Every distinct arrangement in the library with our formula pattern, atom count and tile
+        shape, placed on OUR tile (a, b, gamma, c) with heights kept in Angstrom."""
+        from pymatgen.analysis.structure_matcher import StructureMatcher
+        strict = StructureMatcher(stol=0.1, angle_tol=5, ltol=0.2)
+        n, fam = len(cur.elements), shape_family(cur.lattice.angles[2])
+        cur_p, out, ids = cur.pymatgen_converter(), [], []
+        for ti, t, _ in self.pool.candidates(formula):
+            if len(t.elements) != n or shape_family(t.lattice.angles[2]) != fam:
+                continue
+            if sorted(t.elements) != sorted(cur.elements):
+                continue
+            ct, cc = t.lattice.abc[2], cur.lattice.abc[2]
+            f = np.array(t.frac_coords, float).copy()
+            f[:, 2] = 0.5 + (f[:, 2] - f[:, 2].mean()) * ct / cc
+            alt = Atoms(lattice_mat=cur.lattice_mat, coords=f % 1.0, elements=list(t.elements), cartesian=False)
+            p = alt.pymatgen_converter()
+            if strict.fit(p, cur_p) or any(strict.fit(p, o.pymatgen_converter()) for o in out):
+                continue
+            out.append(alt)
+            ids.append(self.pool.ids[ti])
+            if len(out) >= POLY_MAX_ALTS:
+                break
+        return (out, ids) if with_ids else out
+
+    # -------------------------------------------------------------- step 6: height relaxation (as 17)
+    def relax_heights(self, atoms):
+        """MACE moves atoms only along z; the tile stays fixed. Kept only if no atom moves more
+        than RELAX_MAX_MOVE. Returns (structure, largest move in Angstrom or None if skipped)."""
+        try:
+            from mace.calculators import mace_mp
+            from ase.constraints import FixCartesian
+            from ase.optimize import BFGS
+            from pymatgen.io.ase import AseAtomsAdaptor
+        except ImportError:
+            return atoms, None
+        if getattr(self, "_relax_calc", None) is None:
+            dev = "cuda" if torch.cuda.is_available() else "cpu"
+            self._relax_calc = mace_mp(model="small", device=dev, default_dtype="float64")
+        ase = AseAtomsAdaptor.get_atoms(atoms.pymatgen_converter())
+        ase.pbc = True
+        ase.set_constraint(FixCartesian(range(len(ase)), mask=(True, True, False)))
+        ase.calc = self._relax_calc
+        try:
+            BFGS(ase, logfile=None).run(fmax=0.05, steps=200)
+        except Exception:
+            return atoms, None
+        new = Atoms(lattice_mat=atoms.lattice_mat, coords=ase.get_scaled_positions(wrap=True),
+                    elements=ase.get_chemical_symbols(), cartesian=False)
+        df = np.array(new.frac_coords) - np.array(atoms.frac_coords)
+        df -= np.round(df)
+        moved = float(np.linalg.norm(df @ np.array(atoms.lattice_mat), axis=1).max())
+        return (new, moved) if moved <= RELAX_MAX_MOVE else (atoms, moved)

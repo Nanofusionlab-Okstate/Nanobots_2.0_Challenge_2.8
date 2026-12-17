@@ -9,3 +9,4 @@ __pycache__/
 *.parquet
 *.safetensors
 *.zip
+submission_old/
