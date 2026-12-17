@@ -8,7 +8,8 @@ Given a simulated HAADF-STEM image of a 2D material and its chemical formula, ou
 complete crystal structure: the lattice (a, b, c, α, β, γ), the element on every site, and every atom's
 fractional coordinates (x, y, z), written as CIF / POSCAR.
 
-![Pipeline architecture](docs/figures/pipeline_architecture.png)
+<img width="2896" height="2956" alt="pipeline_architecture-v14" src="https://github.com/user-attachments/assets/ed6cd070-e54f-456c-bd17-567f53ae0361" />
+
 
 *One simulated MoS₂ image through the pipeline. Step numbers are those of Section 4. Row 1 reads the image and matches it to known structures; row 2 refines the best match; row 3 shows the result. The image, its FFT, the simulated images and their match scores are computed with our forward model; atom views, energy levels and the language-model block are schematic. Error by stage: test RMSD after each added step (lookup = organizers' formula-lookup baseline; height relaxation, step 6, was added before the polymorph check, step 5). Key numbers: 352 held-out test images.*
 
