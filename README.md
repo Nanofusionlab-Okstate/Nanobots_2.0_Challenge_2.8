@@ -72,7 +72,8 @@ in a pattern, and a repeating pattern becomes sharp spots in the Fourier transfo
 | **Uncertainty** | at prediction, 20 Monte-Carlo dropout passes are averaged; their spread is the uncertainty of a and b |
 | **Compute** | NVIDIA RTX 5090: **1.7 minutes** for all 60 epochs (≈ 2 s per epoch) |
 
-![Lattice CNN training](docs/figures/cnn_training.png)
+<img width="2888" height="986" alt="image" src="https://github.com/user-attachments/assets/a134bedd-c3b6-4412-aa50-b9ef18446888" />
+
 
 *Training loss (cross-entropy + smooth L1) falls from 2.17 to 0.29. On validation, the error of a and b
 falls from about 1.0 Å to 0.30 / 0.34 Å and the tile-shape accuracy rises from 34 % to 80 %; both level off
