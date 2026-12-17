@@ -1,8 +1,8 @@
-# STEM → Structure
+# Atomic Structure Prediction
 ### From one STEM image to a full 3D crystal structure
 
-**Team B (Nanobots 2.0) · Mic Hackathon 3, Dec 15–17 2026 · Challenge 2.8 "Atomic structure from STEM images"**
-Oklahoma State University · Nanofusion Lab
+**Team Nanobots 2.0 (Challenge 2.8) · "Predicting Atomic structure from STEM images" . Mic Hackathon 3, Dec 15–17 2026 ·**
+Oklahoma State University 
 
 Given a simulated HAADF-STEM image of a 2D material and its chemical formula, our pipeline predicts the
 complete crystal structure: the lattice (a, b, c, α, β, γ), the element on every site, and every atom's
@@ -39,12 +39,12 @@ fractional coordinates (x, y, z), written as CIF / POSCAR.
 Test set: 352 images, never used for any choice. Scored exactly like the JARVIS-Leaderboard
 (pymatgen `StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3)`).
 
-| | Organizers' baseline | **Our pipeline** | Challenge target |
+| | Organizers' baseline | Current Method | Targeted Output |
 |---|---|---|---|
-| Structures matched | 46.0 % | **95.2 %** | – |
-| RMSD (leaderboard, normalized) | 0.155 | **0.040** | < 0.1 ✅ |
-| RMSD in Å (mean / median) | – | **0.15 Å / 0.06 Å** | – |
-| Lattice a, mean absolute error | 0.51 Å | **0.084 Å** | < 0.3 Å ✅ |
+| Structures matched | 46.0 % | 95.2 % | – |
+| RMSD (leaderboard, normalized) | 0.155 | 0.040 | < 0.1 ✅ |
+| RMSD in Å (mean / median) | – | 0.15 Å / 0.06 Å| – |
+| Lattice a, mean absolute error | 0.51 Å | 0.084 Å | < 0.3 Å ✅ |
 
 *Match rate:* share of images whose predicted structure can be overlaid on the true one.
 *RMSD:* root-mean-square distance between our atoms and the true atoms after that overlay, divided by
