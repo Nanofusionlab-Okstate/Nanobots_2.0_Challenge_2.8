@@ -47,12 +47,12 @@ added before the polymorph check (Step 5).*
 Test set: 352 held-out images, never used for any decision. Scored exactly like the JARVIS-Leaderboard
 (pymatgen `StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3)`).
 
-| | Organizers' baseline | **Our pipeline** | Challenge target |
+| | Organizers' baseline | Our pipeline | Challenge target |
 |---|---|---|---|
-| Structures matched | 46.0 % | **95.2 %** | – |
-| RMSD (leaderboard, normalized) | 0.155 | **0.040** | < 0.1 ✅ |
-| RMSD in Å (mean / median) | – | **0.15 Å / 0.06 Å** | – |
-| Lattice a, mean absolute error | 0.51 Å | **0.084 Å** | < 0.3 Å ✅ |
+| Structures matched | 46.0 % | 95.2 % | – |
+| RMSD (leaderboard, normalized) | 0.155 | 0.040 | < 0.1 ✅ |
+| RMSD in Å (mean / median) | – | 0.15 Å / 0.06 Å | – |
+| Lattice a, mean absolute error | 0.51 Å | 0.084 Å | < 0.3 Å ✅ |
 
 - **Match rate:** share of images whose predicted structure can be superimposed on the true one.
 - **RMSD:** root-mean-square distance between predicted and true atoms after that superposition, divided by
