@@ -421,20 +421,7 @@ results use MACE-MP-0.
 
 ---
 
-## 12. What we tried that did not make the final pipeline
-
-| Idea | Outcome |
-|---|---|
-| Filter templates by the formula's atom count | Lost the right answer for reduced formulas; replaced by ranking (+28 points) |
-| Enumerate all element orderings in the library | Validation match fell (88.3 % → 84.1 %); reverted, energy decides instead |
-| Separate atom-count predictor (93 % accurate) | No change in the final match rate; not used |
-| Vision-language model on its own | 76.8 % validation match, weaker than the physics pipeline; kept only as a checked second opinion |
-| Relaxing all coordinates (x, y, z) | Lowered RMSD but lost validation matches; z-only with a 1.5 Å limit kept |
-| Switching polymorphs on any score difference | Lost matches through noise; a margin of 0.002 (chosen on validation) is needed |
-
----
-
-## 13. Limitations
+## 12. Limitations
 
 - **Known structure types only.** Answers are built from a library of known 2D prototypes. For a structure
   type absent from the library (for example bulk SrTiO₃) the method cannot propose a structure, and the app
@@ -447,7 +434,7 @@ results use MACE-MP-0.
 
 ---
 
-## 14. References
+## 13. References
 
 **Dataset and challenge**
 - C2DB STEM dataset (simulated images): [knc6/microscopygpt-c2db-stem on Hugging Face](https://huggingface.co/datasets/knc6/microscopygpt-c2db-stem)
@@ -476,7 +463,7 @@ results use MACE-MP-0.
 
 ---
 
-## 15. Team
+## 14. Team
 
 | Member | Role |
 |---|---|
