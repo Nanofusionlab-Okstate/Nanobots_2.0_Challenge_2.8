@@ -42,3 +42,6 @@ submission_old/
 *.key
 outputs/10_plot_predictions/**
 outputs/app_test_images/**
+outputs/11_why_unmatched/v*/**
+outputs/**/*_v[0-9]*.csv
+outputs/08_make_figures/fig2_progress.png
