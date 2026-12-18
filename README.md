@@ -476,10 +476,10 @@ python app.py --share    # also prints a temporary public link
 
 | Member | Role |
 |---|---|
-| Karishma | Team lead; trained models, pipeline and code |
-| Evelyn | Forward STEM simulation (`src/stem_physics_check.py`) |
-| Mehran | Parallel CatBoost pipeline and domain analysis |
-| Famida, Naga, Prathmesh | Domain analysis (failure triage, structure priors), report and video |
+| Karishma Begum| Team lead; trained models, pipeline and code |
+| Evelyn Nsarful | Forward STEM simulation (`src/stem_physics_check.py`) |
+| Mehran Yasir| Parallel domain analysis and Video |
+| Chowdhury Famida Tabassum , Anna Ramesh Babu Nagarajan, Prathmesh Sapale| Domain analysis (failure triage, structure priors), report and video |
 
 Challenge by Kamal Choudhary (NIST / Johns Hopkins University). Dataset from C2DB via the MicroscopyGPT work.
 We thank the Mic Hackathon 3 organizers.
