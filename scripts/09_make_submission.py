@@ -11,10 +11,12 @@ Stages (each one adds a step to the one before; every setting was chosen on VALI
               + height relaxation with MACE (z only, tile fixed, max move 1.5 A; chosen in 17)
 
 What it writes:
-  submission/                       the FINAL stage (what we submit)
-      AI-AtomGen-structure-c2db_stem-test-rmse.csv.zip
-      AI-AtomGen-structure_a-c2db_stem-test-mae.csv.zip
-      the same two files unzipped (.csv), only for reading: upload the .zip files
+  submission/                       the FINAL stage (what we submit), named as in jarvis_leaderboard AtomGen
+      AI-AtomGen-stem-c2db-test-rmse.csv.zip          benchmark c2db_stem   (full structures, RMSD)
+      AI-AtomGen-stem_a-c2db-test-mae.csv.zip         benchmark c2db_stem_a (lattice a, MAE)
+      AI-AtomGen-stem_{b,c,alpha,beta,gamma}-c2db-test-mae.csv.zip   the other lattice parameters
+      metadata.json                   contribution description (fill in author_email)
+      the RMSD and a files unzipped (.csv), only for reading: upload the .zip files
       predictions_test.csv          id + predicted structure text
       scores.csv, README.txt        validation and test scores
   outputs/09_make_submission/
@@ -160,9 +162,42 @@ out.mkdir(parents=True, exist_ok=True)
 test_ids = [i for i in pred if split_of.get(i) == "test" and i in truth]
 write_submission(test_ids, [parse_answer(truth[i]) for i in test_ids], [pred[i] for i in test_ids], out_dir=out)
 import zipfile
-for z in out.glob("*.csv.zip"):                       # plain .csv copies to read (upload only the .zip files)
-    with zipfile.ZipFile(z) as zf:
-        zf.extractall(out)
+# leaderboard file names (jarvis_leaderboard contributions use AI-AtomGen-stem*-c2db-test-*.csv.zip)
+OLD_NEW = {"AI-AtomGen-structure-c2db_stem-test-rmse.csv": "AI-AtomGen-stem-c2db-test-rmse.csv",
+           "AI-AtomGen-structure_a-c2db_stem-test-mae.csv": "AI-AtomGen-stem_a-c2db-test-mae.csv"}
+for old, new in OLD_NEW.items():
+    with zipfile.ZipFile(out / f"{old}.zip") as zf:
+        data = zf.read(zf.namelist()[0])
+    (out / f"{old}.zip").unlink()
+    with zipfile.ZipFile(out / f"{new}.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(new, data)
+    (out / new).write_bytes(data)                       # plain .csv copy to read (upload only the .zip files)
+for f in out.glob("AI-AtomGen-structure*"):              # copies under the old names, from earlier runs
+    f.unlink()
+# the other lattice parameters: one MAE file each, as in the leaderboard
+true_lat = {i: parse_answer(truth[i]).lattice for i in test_ids}
+for k, par in enumerate(["b", "c", "alpha", "beta", "gamma"]):
+    get = (lambda L, j=k + 1: L.abc[j]) if par in ("b", "c") else (lambda L, j=k - 2: L.angles[j])
+    name = f"AI-AtomGen-stem_{par}-c2db-test-mae.csv"
+    df = pd.DataFrame(dict(id=test_ids, target=[round(get(true_lat[i]), 4) for i in test_ids],
+                           prediction=[round(get(pred[i].lattice), 4) for i in test_ids]))
+    with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, df.to_csv(index=False))
+    print(f"  MAE {par:5s} {float((df.prediction - df.target).abs().mean()):.4f}")
+meta = {"model_name": "Nanobots2.0-STEM2Structure",
+        "project_url": "https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8",
+        "date_submitted": "12-17-2026", "author_email": "", "database_version": "10-26-2026",
+        "team_name": "Nanobots 2.0 (Oklahoma State University)", "language": "python", "os": "linux",
+        "software_used": "torch,timm,pymatgen,jarvis-tools,mace-torch,ase,transformers,peft,scipy",
+        "hardware_used": "NVIDIA RTX 5090 (32 GB), WSL2 Ubuntu",
+        "git_url": ["https://github.com/Nanofusionlab-Okstate/Nanobots_2.0_Challenge_2.8"],
+        "base_model": "ResNet-34 (timm) + Qwen/Qwen2.5-VL-7B-Instruct (LoRA) + MACE-MP-0 small",
+        "time_taken_seconds": {f.name: "" for f in sorted(out.glob("AI-AtomGen-stem*.csv.zip"))}}
+mf = out / "metadata.json"
+if mf.exists():                                          # keep fields filled in by hand (e.g. author_email)
+    old = json.loads(mf.read_text())
+    meta.update({k: v for k, v in old.items() if v and k != "time_taken_seconds"})
+mf.write_text(json.dumps(meta, indent=4))
 pd.DataFrame(dict(id=test_ids, prediction=[atoms_to_answer(pred[i]) for i in test_ids])).to_csv(
     out / "predictions_test.csv", index=False)
 sc = tab[tab.stage == args.stage].drop(columns="stage")
