@@ -150,7 +150,7 @@ def figure(img, answer):
     ax[0].plot(tile[:, 1] * psc.PX, tile[:, 0] * psc.PX, color="#1DB954", lw=2.4, label="tile")
     ax[0].set_xlim(0, n * psc.PX); ax[0].set_ylim(n * psc.PX, 0)
     ax[0].legend(loc="upper right", fontsize=9, framealpha=0.85, facecolor="#282828", markerscale=0.8)
-    ax[0].set_title("uploaded image + our atoms and tile")
+    ax[0].set_title("uploaded image + predicted atoms and unit cell")
 
     # what the CNN also sees: the FFT (repeating patterns become sharp dots)
     win = np.outer(np.hanning(n), np.hanning(n))            # soft edges: removes the "+" streaks
@@ -168,7 +168,7 @@ def figure(img, answer):
                fontsize=8, color="#b3b3b3", va="bottom")
 
     ax[2].imshow(sim, cmap="gray", extent=ext)
-    ax[2].set_title(f"What our structure would look like (match score {q:.3f})")
+    ax[2].set_title(f"Simulated image of the predicted structure (match score {q:.3f})")
     for k in (0, 2):
         ax[k].set_xlabel("Å")
     zc = s["frac"][:, 2] * s["cell"][2]
@@ -305,7 +305,7 @@ def pipeline_figure(img, out, separate=False):
     etxt = ("element order: only one possible" if not e else
             "element order (MACE): " + ("changed" if out.get("energy_switched") else "kept") +
             f", {len(e['orderings'])} orderings compared")
-    ax[2].set_title("3 · Forward STEM Simulation: known structures compared with your image\n" + etxt, fontsize=11)
+    ax[2].set_title("3 · Forward STEM Simulation: known structures compared with the image\n" + etxt, fontsize=11)
 
     # 4 image-simulation match (split view)
     s = psc.parse_answer(out["answer"])
@@ -319,9 +319,9 @@ def pipeline_figure(img, out, separate=False):
     split[:, n // 2:] = norm(sim)[:, n // 2:]
     ax[3].imshow(split, cmap="gray", extent=ext)
     ax[3].axvline(n * psc.PX / 2, color=GREEN, lw=2)
-    ax[3].text(0.25, 0.97, "your image", transform=ax[3].transAxes, ha="center", va="top", color="white", fontsize=10,
+    ax[3].text(0.25, 0.97, "measured", transform=ax[3].transAxes, ha="center", va="top", color="white", fontsize=10,
                bbox=dict(fc="#000000aa", ec="none"))
-    ax[3].text(0.75, 0.97, "our simulation", transform=ax[3].transAxes, ha="center", va="top", color="white",
+    ax[3].text(0.75, 0.97, "simulated", transform=ax[3].transAxes, ha="center", va="top", color="white",
                fontsize=10, bbox=dict(fc="#000000aa", ec="none"))
     ax[3].set_title(f"4 · Image–Simulation Match (match score {q:.3f})")
     ax[3].set_xticks([]); ax[3].set_yticks([])
@@ -335,11 +335,11 @@ def pipeline_figure(img, out, separate=False):
         switched = (out.get("polymorph") or {}).get("switched")
         alts = sorted(pm["alternatives"], key=lambda d: -d["ncc"])[:5]
         best = alts[0]["ncc"] if alts else None
-        items = [(pm["ours_text"], f"ours · match {pm['ours']:.3f}", not switched)]
+        items = [(pm["ours_text"], f"current · match {pm['ours']:.3f}", not switched)]
         items += [(d["text"], f"{d['template'].split('-')[0]} · match {d['ncc']:.3f}", switched and d["ncc"] == best)
                   for d in alts]
         _gallery(ax[4], items, "balls", colours)
-        ax[4].set_title("5 · Polymorph Check (top views): " + ("switched" if switched else "kept ours") +
+        ax[4].set_title("5 · Polymorph Check (top views): " + ("switched" if switched else "current arrangement kept") +
                         f"\nswitch only if the match is better by > {pm['delta']}", fontsize=11)
     else:
         ax[4].text(0.5, 0.5, "no other atom arrangement\nin the library for this\nformula and tile",
@@ -489,9 +489,9 @@ def structure_card_html(st, title, score, confidence, png_path, steps_png=None, 
      <b>Miller index:</b> (0 0 1)</p>
   <table class="lat"><tr><th>#</th><th>element</th><th>x</th><th>y</th><th>z</th></tr>{atoms}</table>
   <p class="note">x, y, z are fractional coordinates (fractions of a, b and c).</p>
-  <img src="data:image/png;base64,{img}" alt="{title} checked against our structure"/>
-  <p class="note">Left to right: your image with our atoms and tile · FFT · simulated image of our structure ·
-     side view of the heights. {note}</p>
+  <img src="data:image/png;base64,{img}" alt="{title} checked against the predicted structure"/>
+  <p class="note">Left to right: image with predicted atoms and unit cell · FFT · simulated image · side view of
+     the heights. {note}</p>
 </div>"""
 
 
@@ -531,7 +531,7 @@ def preview_upload(f, formula):
 STEP_TITLES = ["1 · Image Preprocessing: scaled to 0.05 Å per pixel",
                "2 · Lattice Detection: CNN reads the repeating tile",
                "3 · Forward STEM Simulation: known structures, simulated",
-               "4 · Image–Simulation Match: your image vs. ours",
+               "4 · Image–Simulation Match: measured vs. simulated",
                "5 · Polymorph Check: same atoms, other arrangements",
                "6 · Height Relaxation: energy model sets the heights"]
 
@@ -542,37 +542,37 @@ def step_texts(out=None):
     best = max(cand, key=lambda d: d["ncc"]) if cand else None
     poly = (out or {}).get("polymorph") or {}
     t = [
-        "We scale your image so that one pixel is 0.05 Å and cut it to 256 × 256 pixels, the size our models "
+        "The image is resampled to 0.05 Å per pixel and cropped to 256 × 256 pixels, the size the models "
         "were trained on.\n\n*Technical: bilinear rescaling to 0.05 Å px⁻¹, centre crop or padding, intensities "
         "normalised to 0–255; .dm3/.dm4 calibration is read from the file.*",
-        "Atoms repeat in a pattern. The Fourier transform turns that pattern into sharp spots, and our neural "
-        "network reads the size and shape of the repeating tile from the image and its spots."
+        "Atoms repeat in a pattern. The Fourier transform turns that pattern into sharp spots, and a neural "
+        "network (ResNet-34) reads the size and shape of the repeating tile from the image and its spots."
         + (f"\n\n**Result:** a = {c['a']:.2f} Å, b = {c['b']:.2f} Å, γ = {c['gamma']:.0f}°. If the dashed "
            "rings pass through the spots, the tile was read correctly." if c else "")
         + "\n\n*Technical: ResNet-34 on image + FFT power spectrum; regression of a, b and classification of γ; "
           "rings = |G<sub>hk</sub>| of the predicted reciprocal lattice.*",
-        "We take known 2D materials with the same formula pattern, compute the STEM image each one would give, "
-        "and compare it with yours. The closer the match, the higher the score (1 = identical)."
+        "Known 2D materials with the same formula pattern are simulated as STEM images and compared with the "
+        "measured image. The closer the match, the higher the score (1 = identical)."
         + (f"\n\n**Best match:** {best['template'].split('-')[0]} ({best['how']}), match score {best['ncc']:.3f}."
            if best else "")
         + "\n\n*Technical: C2DB prototypes (3,155) with element substitution; incoherent HAADF model "
           "I ∝ Z<sup>1.7</sup> ⊗ probe; match score = normalised cross-correlation after fitting position and rotation; "
           "the energy model (MACE-MP-0) then decides which element sits on which site.*",
-        "Left half: your image. Right half: the image our structure would give. If the bright spots line up "
-        "across the green line, the structure explains your image."
+        "Left half: the measured image. Right half: the simulated image of the predicted structure. If the bright "
+        "spots line up across the green line, the structure explains the image."
         + (f"\n\n**Match score:** {out['score']:.3f}." if out else "")
         + "\n\n*Technical: tile a, b, γ, in-plane rotation and shift refined by least squares on the simulated "
           "image.*",
         "The same atoms can be arranged in different ways (polymorphs, e.g. 1T and 2H). Filled dots are atoms "
-        "above the metal layer, rings are atoms below. We switch only if another arrangement fits your image "
-        "clearly better."
-        + ((f"\n\n**Result:** {'switched' if poly.get('switched') else 'kept ours'}; "
+        "above the metal layer, rings are atoms below. The pipeline switches only if another arrangement fits the "
+        "image clearly better."
+        + ((f"\n\n**Result:** {'switched' if poly.get('switched') else 'current arrangement kept'}; "
             f"{len(pm['alternatives'])} alternatives compared.") if pm else "\n\n**Result:** no other arrangement "
            "in the library for this formula and tile.")
         + f"\n\n*Technical: every distinct arrangement with the same anonymised formula, atom count and tile "
           f"shape, placed on the fitted tile; switch if the match score improves by > 0.002 (chosen on validation).*",
-        "A top-view image cannot show how high each atom sits. We let a physics model move the atoms up and "
-        "down to their most stable heights, keeping the tile from the image fixed."
+        "A top-view image cannot show how high each atom sits. An interatomic potential (MACE) moves the atoms "
+        "up and down to their most stable heights, keeping the tile from the image fixed."
         + ((f"\n\n**Result:** largest move {h['moved']:.2f} Å" + (" (kept)." if h['moved'] <= h['limit'] else
             f", more than the {h['limit']} Å limit, so the template heights were kept."))
            if h and h.get("moved") is not None else "")
@@ -583,7 +583,8 @@ def step_texts(out=None):
 
 
 def truth_check(image_path, st):
-    """For our test images the true structure is known: compare with the leaderboard's matcher."""
+    """For our test images the true structure is known: compare with the leaderboard's matcher.
+    Returns a coloured banner (HTML): green glow if matched, red glow if not, nothing for other images."""
     t = EX_TRUTH.get(Path(str(image_path)).name)
     if t is None:
         return ""
@@ -591,13 +592,15 @@ def truth_check(image_path, st):
     from src.structure_utils import parse_answer
     true = parse_answer(t).pymatgen_converter()
     d = StructureMatcher(stol=0.5, angle_tol=10, ltol=0.3).get_rms_dist(st.pymatgen_converter(), true)
+    err_a = abs(st.lattice.a - true.lattice.a)
     if d is None:
-        return "#### Check against the true structure (test image)\n❌ **Not matched**: our structure is not the true one.\n\n"
+        return ('<div class="verdict bad"><div class="big">✗ Not matched</div>'
+                '<div class="small">Test image: the predicted structure does not match the true one '
+                f'(lattice a: predicted {st.lattice.a:.3f} Å, true {true.lattice.a:.3f} Å).</div></div>')
     norm = (true.volume / len(true)) ** (1 / 3)
-    return (f"#### Check against the true structure (test image)\n✅ **Matched.** RMSD = **{d[0] * norm:.3f} Å** "
-            f"(leaderboard RMSD {d[0]:.4f}, i.e. divided by the typical atom spacing {norm:.2f} Å). "
-            f"Lattice a: ours {st.lattice.a:.3f} Å, true {true.lattice.a:.3f} Å "
-            f"(error {abs(st.lattice.a - true.lattice.a):.3f} Å).\n\n")
+    return ('<div class="verdict good"><div class="big">✓ Matched the true structure</div>'
+            f'<div class="small">Test image · RMSD <b>{d[0] * norm:.3f} Å</b> (leaderboard {d[0]:.4f}) · '
+            f'lattice a: predicted {st.lattice.a:.3f} Å, true {true.lattice.a:.3f} Å (error {err_a:.3f} Å)</div></div>')
 
 
 def explain_output(out, formula, px_used, from_dm, truth_md=""):
@@ -605,15 +608,15 @@ def explain_output(out, formula, px_used, from_dm, truth_md=""):
     badge = {"high": "🟢 high", "medium": "🟡 medium", "low": "🔴 low"}[out["confidence"]]
     return (
         truth_md +
-        f"#### How sure are we?\n**Confidence:** {badge} (match score {out['score']:.3f}; on our validation set, "
+        f"#### Confidence\n**Confidence:** {badge} (match score {out['score']:.3f}; on the validation set, "
         f"a match score ≥ 0.95 was right about 92% of the time).\n\n"
         f"#### What the pictures show\n"
-        f"- **Your image + our atoms:** each coloured dot is one of our predicted atoms; the green outline is the "
-        f"repeating tile. Atoms stacked on top of each other appear as rings.\n"
-        f"- **FFT:** the spots of your image's Fourier transform, which the network reads.\n"
-        f"- **Simulated image:** what a microscope would show for our structure. Compare it with your image.\n"
+        f"- **Image + predicted atoms:** each coloured dot is one predicted atom; the green outline is the "
+        f"unit cell. Atoms stacked on top of each other appear as rings.\n"
+        f"- **FFT:** the spots of the image's Fourier transform, which the network reads.\n"
+        f"- **Simulated image:** what a microscope would show for the predicted structure; compare it with the measured image.\n"
         f"- **Side view:** the heights of the atoms in the layer (from the matched structure, relaxed with MACE).\n\n"
-        f"#### How we got it\n"
+        f"#### How the structure was obtained\n"
         f"Closest known structure `{out['template']}` ({out['template_how']})"
         + (", found in the rescue pass" if out["rescued"] else "")
         + ("; element order changed by energy" if out["energy_switched"] else "")
@@ -650,13 +653,13 @@ def check_formula(formula):
     hint = ("Write each element with a capital first letter, followed by its number of atoms, "
             "for example MoS2, TaSe2, WSe2 or Bi2Se3.")
     if not f:
-        raise gr.Error("Please type the chemical formula of your material. " + hint)
+        raise gr.Error("Please enter the chemical formula of the material. " + hint)
     try:
         comp = Composition(f)
         if not comp.elements or any(a <= 0 for a in comp.values()):
             raise ValueError
     except Exception:
-        raise gr.Error(f"“{f}” is not a chemical formula we can read. " + hint)
+        raise gr.Error(f"“{f}” is not a valid chemical formula. " + hint)
     return f
 
 
@@ -672,8 +675,8 @@ def run(image_path, formula, use_vlm=False, px_size=0.05, dm_file=None, progress
                         use_vlm=bool(use_vlm))
     except ValueError as e:
         if "no known structure" in str(e):
-            raise gr.Error(f"No 2D structure in our training library has the same formula pattern as {formula} "
-                           f"(the same element ratio). Our method builds the answer from a known structure, "
+            raise gr.Error(f"No 2D structure in the template library has the same formula pattern as {formula} "
+                           f"(the same element ratio). The method builds its answer from a known structure, "
                            f"so it cannot predict this material. This is a known limit, not a crash.")
         raise
     st = out["structure"]
@@ -683,8 +686,8 @@ def run(image_path, formula, use_vlm=False, px_size=0.05, dm_file=None, progress
     from_dm = str(image_path).lower().endswith((".dm3", ".dm4"))
     return (*steps, *step_texts(out), structure_card(st, f"{formula.strip()} — {len(st.elements)} atoms in the tile"),
             figure(img.astype(float), out["answer"]),
-            explain_output(out, formula, px_used, from_dm, truth_check(image_path, st)),
-            out["answer"], str(cif))
+            explain_output(out, formula, px_used, from_dm),
+            out["answer"], str(cif), truth_check(image_path, st))
 
 
 # ------------------------------------------------------------------ batch: many images at once
@@ -831,6 +834,16 @@ input[type=checkbox]:checked {accent-color:#1DB954;}
 #result h4 {color:#1DB954; margin:14px 0 6px 0;}
 #status {min-height:64px; padding:10px 14px; border-radius:10px; background:#1f1f1f; color:#e8e8e8;}
 #status:empty {background:transparent;}
+.verdict {border-radius:14px; padding:18px 24px; margin:6px 0 14px 0; animation:glow 1.6s ease-out 2;}
+.verdict .big {font-size:24px; font-weight:800; letter-spacing:-0.3px;}
+.verdict .small {font-size:14px; margin-top:4px; opacity:.92;}
+.verdict.good {background:linear-gradient(90deg,#0f3d22,#145c31); border:2px solid #1DB954; color:#eafff1;
+               box-shadow:0 0 22px rgba(29,185,84,.55);}
+.verdict.bad {background:linear-gradient(90deg,#4a1212,#6b1a1a); border:2px solid #ff4d4d; color:#ffecec;
+              box-shadow:0 0 22px rgba(255,77,77,.55);}
+.verdict.good .big {color:#1ed760;} .verdict.bad .big {color:#ff6b6b;}
+@keyframes glow {0% {box-shadow:0 0 0 rgba(0,0,0,0);} 50% {box-shadow:0 0 40px currentColor;} 100% {}}
+.padded {padding:6px 12px !important; overflow:visible !important;}
 footer {visibility:hidden;}
 """
 
@@ -849,9 +862,9 @@ THEME = gr.themes.Base(
 
 HERO = """
 <div id="hero">
-  <h1>STEM → Structure</h1>
-  <p>Drop in a microscope image and its formula. We read the tile with our CNN, match it to known
-     structures, check every atom arrangement with a STEM simulation, and let energy decide what the image cannot show.</p>
+  <h1>Atomic Structure Prediction</h1>
+  <p>Upload a STEM image and its chemical formula. A CNN reads the unit cell, the pipeline matches it to known
+     structures, checks every atom arrangement with a STEM simulation, and uses energy to decide what the image cannot show.</p>
   <span class="chip">Test match <b>95.2%</b></span>
   <span class="chip">RMSD <b>0.040</b> (≈ <b>0.15 Å</b> mean, <b>0.06 Å</b> median)</span>
   <span class="chip">Lattice error <b>0.084 Å</b></span>
@@ -868,27 +881,28 @@ with gr.Blocks(title="STEM → Structure", **_blocks_kw) as demo:
         # ---------------- input
         with gr.Row(equal_height=False):
             with gr.Column(scale=3):
-                image = gr.File(label="1 · Upload your STEM image: PNG, JPG, TIFF, BMP or Gatan .dm3 / .dm4 (any size)",
+                image = gr.File(label="1 · Upload a STEM image: PNG, JPG, TIFF, BMP or Gatan .dm3 / .dm4 (any size)",
                                 file_types=IMG_TYPES, type="filepath", height=200)
-                shown = gr.Image(label="1 · Your STEM image", interactive=False, height=300,
+                shown = gr.Image(label="1 · Uploaded STEM image", interactive=False, height=300,
                                  image_mode="L", visible=False)
                 loaded = gr.Markdown()
                 again = gr.Button("↺  Use another image", size="sm", visible=False)
                 formula = gr.Textbox(label="2 · Chemical formula", placeholder="e.g. MoSe2")
-                px = gr.Number(label="3 · Pixel size (Å per pixel): 0.05 for the challenge images; for your own "
-                                     "PNG/TIFF: field of view in Å ÷ image width in pixels; read from the file for "
+                px = gr.Number(label="3 · Pixel size (Å per pixel): 0.05 for the challenge images; for other "
+                                     "PNG/TIFF images: field of view in Å ÷ image width in pixels; read from the file for "
                                      ".dm3/.dm4", value=0.05, precision=4)
-                use_vlm = gr.Checkbox(label="Also ask our fine-tuned vision-language model for a second opinion (slower, needs the GPU)", value=False)
+                use_vlm = gr.Checkbox(label="Step 4b · Second opinion from the fine-tuned vision-language model (as in the submitted results; slower, needs a GPU)", value=False)
                 go = gr.Button("Predict structure", elem_id="go")
                 status = gr.Markdown("", elem_id="status")
             with gr.Column(scale=2):
-                gr.Markdown("#### Test images\nNo image of your own? Click one of these test images: the image "
-                            "and its formula are filled in for you.")
+                gr.Markdown("#### Test images\nNo image at hand? Click a test image: the image and its formula "
+                            "are filled in.", elem_classes=["padded"])
                 ex_gallery = gr.Gallery(value=[(p, f) for p, f in EX], columns=3, height=420,
                                         allow_preview=False, show_label=False)
 
         # ---------------- behind the scenes
-        gr.Markdown("## Behind the scenes\nHow your image is turned into a crystal structure, step by step. "
+        verdict = gr.HTML("")                      # green / red banner for test images, filled after Predict
+        gr.Markdown("## Behind the scenes\nHow the uploaded image is turned into a crystal structure, step by step. "
                     "Press **Predict** to fill in the pictures.", elem_id="result")
         step_plots, step_mds = [], []
         for k, txt in enumerate(step_texts()):
@@ -916,11 +930,11 @@ with gr.Blocks(title="STEM → Structure", **_blocks_kw) as demo:
         ex_gallery.select(pick, outputs=[image, formula])
         # 1) at once: grey button + "working" message; 2) the prediction, with its progress bar in the status
         # line only (the panels stay still); 3) the button comes back
-        go.click(lambda: (gr.update(value="⏳  Working…", interactive=False),
+        go.click(lambda: (gr.update(value="⏳  Working…", interactive=False), "",
                           "⏳ **Working…** this takes about 20–60 seconds. The progress bar below shows each step."),
-                 outputs=[go, status], queue=False) \
+                 outputs=[go, verdict, status], queue=False) \
           .then(run_with_status, inputs=[image, formula, use_vlm, px],
-                outputs=[*step_plots, *step_mds, card, plot, explain, answer, cif, status],
+                outputs=[*step_plots, *step_mds, card, plot, explain, answer, cif, verdict, status],
                 show_progress_on=[status]) \
           .then(lambda st: (gr.update(value="Predict structure", interactive=True),
                             "❌ **Stopped.** See the message in the corner of the page." if st.startswith("⏳") else st),
@@ -936,12 +950,12 @@ with gr.Blocks(title="STEM → Structure", **_blocks_kw) as demo:
                                 file_count="multiple", file_types=IMG_TYPES, height=200)
                 px_b = gr.Number(label="2 · Pixel size (Å per pixel, same for all images; .dm3/.dm4 files use "
                                        "their own)", value=0.05, precision=4)
-                use_vlm_b = gr.Checkbox(label="Also ask our fine-tuned vision-language model for a second opinion (slower, needs the GPU)", value=False)
+                use_vlm_b = gr.Checkbox(label="Step 4b · Second opinion from the fine-tuned vision-language model (as in the submitted results; slower, needs a GPU)", value=False)
                 go_b = gr.Button(" Predict Structure", elem_id="go")
                 status_b = gr.Markdown("", elem_id="status")
             with gr.Column(scale=2):
-                gr.Markdown("#### Test images\nNo images of your own? Load the six test images (named with "
-                            "their formula) with one click.")
+                gr.Markdown("#### Test images\nNo images at hand? Load the six test images (named with "
+                            "their formula) with one click.", elem_classes=["padded"])
                 gr.Gallery(value=[(p, Path(p).stem.split("__")[0]) for p in BEX], columns=3, height=300,
                            allow_preview=False, show_label=False)
                 load_ex = gr.Button("Use these test images", size="sm")

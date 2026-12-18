@@ -187,7 +187,7 @@ class Predictor:
         cands = cands[:TOP_K]
         texts = [atoms_to_answer(rescale(t, t.lattice.abc[0])) for _, t, _ in cands]   # template size (w=0)
 
-        progress("3/6 forward simulation: simulating known structures and comparing them with your image")
+        progress("3/6 forward simulation: simulating known structures and comparing them with the image")
 
         def score(text):
             s = psc.parse_answer(text)
