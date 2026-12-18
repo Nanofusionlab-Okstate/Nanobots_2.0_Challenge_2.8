@@ -104,6 +104,17 @@ def batch_examples(ex):
     return out
 
 
+# ------------------------------------------------------------------ look of every figure: dark, large, bright text
+def _fig_style():
+    plt.style.use("dark_background")
+    plt.rcParams.update({
+        "font.size": 14, "axes.titlesize": 15, "axes.labelsize": 14, "xtick.labelsize": 13,
+        "ytick.labelsize": 13, "legend.fontsize": 13, "legend.title_fontsize": 13,
+        "text.color": "#ffffff", "axes.labelcolor": "#f0f0f0", "axes.titlecolor": "#ffffff",
+        "xtick.color": "#e6e6e6", "ytick.color": "#e6e6e6", "axes.edgecolor": "#9a9a9a",
+        "axes.titleweight": "bold"})
+
+
 # ------------------------------------------------------------------ picture (same geometry as 10)
 def atom_positions(a, b, g, frac, rot, shift, reps, n, px=psc.PX):
     t = np.radians(rot)
@@ -135,24 +146,21 @@ def figure(img, answer):
     els = sorted(set(s["el"]), key=lambda e: psc.ZNUM[e])
     col = {e: plt.cm.tab10(k % 10) for k, e in enumerate(els)}
     ext = (0, n * psc.PX, n * psc.PX, 0)
-    plt.style.use("dark_background")
-    fig, ax = plt.subplots(1, 4, figsize=(18, 4.6), gridspec_kw=dict(width_ratios=[1, 1, 1, 0.6]),
-                           facecolor="#181818")
-    for x in ax:
+    _fig_style()
+    # left to right, in the order the pipeline works: image -> FFT -> predicted atoms -> simulation -> heights
+    fig, axs = plt.subplots(1, 5, figsize=(21, 5.6), gridspec_kw=dict(width_ratios=[1, 1, 1, 1, 0.6]),
+                            facecolor="#181818")
+    a_img, a_fft, a_atoms, a_sim, a_side = axs
+    for x in axs:
         x.set_facecolor("#181818")
-    ax[0].imshow(shown, cmap="gray", extent=ext)
-    for k, e in enumerate(s["el"]):
-        m = aidx == k
-        # bigger dots; atoms stacked in one column show as rings (lightest element = biggest ring)
-        size = [150, 80, 35, 15][min(els.index(e), 3)]
-        ax[0].scatter(apos[m, 1] * psc.PX, apos[m, 0] * psc.PX, s=size, color=col[e], edgecolor="white",
-                      linewidth=0.8, label=e if e not in ax[0].get_legend_handles_labels()[1] else None)
-    ax[0].plot(tile[:, 1] * psc.PX, tile[:, 0] * psc.PX, color="#1DB954", lw=2.4, label="tile")
-    ax[0].set_xlim(0, n * psc.PX); ax[0].set_ylim(n * psc.PX, 0)
-    ax[0].legend(loc="upper right", fontsize=9, framealpha=0.85, facecolor="#282828", markerscale=0.8)
-    ax[0].set_title("uploaded image + predicted atoms and unit cell")
 
-    # what the CNN also sees: the FFT (repeating patterns become sharp dots)
+    # 1 the uploaded image, as the model receives it
+    a_img.imshow(img, cmap="gray", extent=ext)
+    a_img.plot([0.6, 5.6], [n * psc.PX - 0.8] * 2, color="white", lw=3)
+    a_img.text(3.1, n * psc.PX - 1.2, "5 Å", color="white", ha="center", va="bottom", fontsize=14)
+    a_img.set_title("1 · Uploaded image\n(0.05 Å per pixel)")
+
+    # 2 what the CNN also sees: the FFT (repeating patterns become sharp dots)
     win = np.outer(np.hanning(n), np.hanning(n))            # soft edges: removes the "+" streaks
     f = np.log1p(np.abs(np.fft.fftshift(np.fft.fft2((img - img.mean()) * win))))
     k_max = 0.5 / psc.PX                                   # highest spatial frequency (1/Å)
@@ -160,27 +168,45 @@ def figure(img, answer):
     c0 = n // 2
     fc = f[c0 - crop:c0 + crop, c0 - crop:c0 + crop]
     kx = k_max * crop / (n // 2)
-    ax[1].imshow(fc, cmap="magma", extent=(-kx, kx, kx, -kx), vmin=np.percentile(fc, 50),
+    a_fft.imshow(fc, cmap="magma", extent=(-kx, kx, kx, -kx), vmin=np.percentile(fc, 50),
                  vmax=np.percentile(fc, 99.9))
-    ax[1].set_title("FFT Processing (what the CNN reads)")
-    ax[1].set_xlabel("spatial frequency (1/Å)")
-    ax[1].text(0.02, 0.02, "dot spacing → tile size\ndot angles → tile shape", transform=ax[1].transAxes,
-               fontsize=8, color="#b3b3b3", va="bottom")
+    a_fft.set_title("2 · FFT\n(what the CNN reads)")
+    a_fft.set_xlabel("spatial frequency (1/Å)")
+    a_fft.text(0.02, 0.02, "dot spacing → cell size\ndot angles → cell shape", transform=a_fft.transAxes,
+               fontsize=12, color="#e0e0e0", va="bottom")
 
-    ax[2].imshow(sim, cmap="gray", extent=ext)
-    ax[2].set_title(f"Simulated image of the predicted structure (match score {q:.3f})")
-    for k in (0, 2):
-        ax[k].set_xlabel("Å")
+    # 3 the predicted atoms and unit cell, drawn on the image
+    a_atoms.imshow(shown, cmap="gray", extent=ext)
+    for k, e in enumerate(s["el"]):
+        m = aidx == k
+        # bigger dots; atoms stacked in one column show as rings (lightest element = biggest ring)
+        size = [150, 80, 35, 15][min(els.index(e), 3)]
+        a_atoms.scatter(apos[m, 1] * psc.PX, apos[m, 0] * psc.PX, s=size, color=col[e], edgecolor="white",
+                        linewidth=0.8, label=e if e not in a_atoms.get_legend_handles_labels()[1] else None)
+    a_atoms.plot(tile[:, 1] * psc.PX, tile[:, 0] * psc.PX, color="#1DB954", lw=2.4, label="unit cell")
+    a_atoms.set_xlim(0, n * psc.PX); a_atoms.set_ylim(n * psc.PX, 0)
+    a_atoms.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=len(els) + 1, frameon=False,
+                   markerscale=0.9, columnspacing=1.2, handletextpad=0.4)
+    a_atoms.set_title("3 · Predicted atoms\nand unit cell on the image")
+
+    # 4 the image the predicted structure would give
+    a_sim.imshow(sim, cmap="gray", extent=ext)
+    a_sim.set_title(f"4 · Simulated image of the predicted\nstructure (match score {q:.3f})")
+    for x in (a_img, a_atoms, a_sim):
+        x.set_xlabel("Å")
+
+    # 5 heights, which the image cannot show
     zc = s["frac"][:, 2] * s["cell"][2]
     zc = zc - (zc.max() + zc.min()) / 2
     jit = (s["frac"][:, 0] % 1) * 0.6 - 0.3
     for e in els:
         m = np.array(s["el"]) == e
-        ax[3].scatter(jit[m], zc[m], s=90, color=col[e], label=e)
-    ax[3].set_xlim(-1, 1); ax[3].set_xticks([])
-    ax[3].set_ylabel("height in layer (Å)")
-    ax[3].set_title("Side view (heights from the\nmatched known structure)")
-    ax[3].legend(fontsize=8, frameon=False)
+        a_side.scatter(jit[m], zc[m], s=90, color=col[e], label=e)
+    a_side.set_xlim(-1, 1); a_side.set_xticks([])
+    a_side.set_ylabel("height in layer (Å)")
+    a_side.set_title("5 · Side view\n(atom heights)")
+    a_side.legend(loc="upper center", bbox_to_anchor=(0.5, -0.03), ncol=min(len(els), 3), frameon=False,
+                  title="colour = element", handletextpad=0.3, columnspacing=0.9)
     fig.tight_layout()
     return fig
 
@@ -232,14 +258,14 @@ def _gallery(ax, items, kind, colours=None):
             axi.set_facecolor("#101010")
         for sp in axi.spines.values():
             sp.set_edgecolor("#1DB954" if hi else "#444444"); sp.set_linewidth(3 if hi else 1)
-        ax.text(c * w + 0.5 * w, 1 - (r + 1) * h + 0.07 * h, cap, ha="center", va="center", fontsize=8.5,
+        ax.text(c * w + 0.5 * w, 1 - (r + 1) * h + 0.07 * h, cap, ha="center", va="center", fontsize=12,
                 color="#1DB954" if hi else "#d0d0d0", weight="bold" if hi else "normal", transform=ax.transAxes)
 
 
 def pipeline_figure(img, out, separate=False):
     """Behind the scenes: each step of the pipeline, drawn on the user's own image."""
     tr = out.get("trace", {})
-    plt.style.use("dark_background")
+    _fig_style()
     GREEN, GREY, ORANGE = "#1DB954", "#6b6b6b", "#E8A33D"
     if separate:                                   # six figures, one per step (one-image page)
         figs = [plt.figure(figsize=(7.4, 5.2), facecolor="#181818") for _ in range(6)]
@@ -255,7 +281,7 @@ def pipeline_figure(img, out, separate=False):
         for x in ax:
             x.set_xticks([]); x.set_yticks([])
             x.text(0.5, 0.5, "This step needs the latest\nsrc/predict_one.py", ha="center", va="center",
-                   fontsize=12, color="#E8A33D", transform=x.transAxes)
+                   fontsize=15, color="#E8A33D", transform=x.transAxes)
         if separate:
             for f in figs:
                 f.tight_layout()
@@ -266,7 +292,7 @@ def pipeline_figure(img, out, separate=False):
     # 1 input as the model sees it
     ax[0].imshow(img, cmap="gray", extent=ext)
     ax[0].plot([0.6, 5.6], [n * psc.PX - 0.8] * 2, color="white", lw=3)
-    ax[0].text(3.1, n * psc.PX - 1.2, "5 Å", color="white", ha="center", va="bottom", fontsize=10)
+    ax[0].text(3.1, n * psc.PX - 1.2, "5 Å", color="white", ha="center", va="bottom", fontsize=14)
     ax[0].set_title("1 · Image Preprocessing: 0.05 Å per pixel, 256 × 256")
     ax[0].set_xticks([]); ax[0].set_yticks([])
 
@@ -295,7 +321,7 @@ def pipeline_figure(img, out, separate=False):
         ax[1].set_title(f"2 · Lattice Detection: a = {c['a']:.2f} Å, b = {c['b']:.2f} Å, γ = {c['gamma']:.0f}°")
     ax[1].set_xlabel("spatial frequency (1/Å)")
     ax[1].text(0.02, 0.02, "dashed rings: where the CNN's tile\nputs the diffraction spots",
-               transform=ax[1].transAxes, fontsize=9, color="#cfcfcf", va="bottom")
+               transform=ax[1].transAxes, fontsize=12, color="#e6e6e6", va="bottom")
 
     # 3 candidates from the library: their simulated images, scored by the forward simulation
     cand = sorted(tr.get("candidates", []), key=lambda d: -d["ncc"])[:6]
@@ -305,7 +331,7 @@ def pipeline_figure(img, out, separate=False):
     etxt = ("element order: only one possible" if not e else
             "element order (MACE): " + ("changed" if out.get("energy_switched") else "kept") +
             f", {len(e['orderings'])} orderings compared")
-    ax[2].set_title("3 · Forward STEM Simulation: known structures compared with the image\n" + etxt, fontsize=11)
+    ax[2].set_title("3 · Forward STEM Simulation:\nknown structures compared with the image\n" + etxt, fontsize=13)
 
     # 4 image-simulation match (split view)
     s = psc.parse_answer(out["answer"])
@@ -319,10 +345,10 @@ def pipeline_figure(img, out, separate=False):
     split[:, n // 2:] = norm(sim)[:, n // 2:]
     ax[3].imshow(split, cmap="gray", extent=ext)
     ax[3].axvline(n * psc.PX / 2, color=GREEN, lw=2)
-    ax[3].text(0.25, 0.97, "measured", transform=ax[3].transAxes, ha="center", va="top", color="white", fontsize=10,
+    ax[3].text(0.25, 0.97, "measured", transform=ax[3].transAxes, ha="center", va="top", color="white", fontsize=14,
                bbox=dict(fc="#000000aa", ec="none"))
     ax[3].text(0.75, 0.97, "simulated", transform=ax[3].transAxes, ha="center", va="top", color="white",
-               fontsize=10, bbox=dict(fc="#000000aa", ec="none"))
+               fontsize=14, bbox=dict(fc="#000000aa", ec="none"))
     ax[3].set_title(f"4 · Image–Simulation Match (match score {q:.3f})")
     ax[3].set_xticks([]); ax[3].set_yticks([])
 
@@ -340,10 +366,10 @@ def pipeline_figure(img, out, separate=False):
                   for d in alts]
         _gallery(ax[4], items, "balls", colours)
         ax[4].set_title("5 · Polymorph Check (top views): " + ("switched" if switched else "current arrangement kept") +
-                        f"\nswitch only if the match is better by > {pm['delta']}", fontsize=11)
+                        f"\nswitch only if the match is better by > {pm['delta']}", fontsize=13)
     else:
         ax[4].text(0.5, 0.5, "no other atom arrangement\nin the library for this\nformula and tile",
-                   ha="center", va="center", fontsize=12, color="#cfcfcf", transform=ax[4].transAxes)
+                   ha="center", va="center", fontsize=15, color="#e6e6e6", transform=ax[4].transAxes)
         ax[4].set_xticks([]); ax[4].set_yticks([])
         ax[4].set_title("5 · Polymorph Check")
     for el in (els if pm else []):
@@ -352,7 +378,7 @@ def pipeline_figure(img, out, separate=False):
         ax[4].scatter([], [], s=60, color="white", label="above")
         ax[4].scatter([], [], s=90, facecolor="none", edgecolor="white", linewidth=1.5, label="below")
     if pm:
-        ax[4].legend(loc="lower center", fontsize=8, frameon=False, ncol=len(els) + 2, bbox_to_anchor=(0.5, -0.1))
+        ax[4].legend(loc="upper center", frameon=False, ncol=len(els) + 2, bbox_to_anchor=(0.5, -0.02))
 
     # 6 heights before / after MACE relaxation
     h = tr.get("heights")
@@ -369,17 +395,17 @@ def pipeline_figure(img, out, separate=False):
             ax[5].scatter(i + 0.15, za[i], s=120, color=col[sa["el"][i]])
             ax[5].annotate("", xy=(i + 0.1, za[i]), xytext=(i - 0.1, zb[i]),
                            arrowprops=dict(arrowstyle="->", color="white", lw=0.8))
-            ax[5].text(i + 0.3, za[i], f"{za[i] - zb[i]:+.2f} Å", va="center", fontsize=8, color="#cfcfcf")
+            ax[5].text(i + 0.3, za[i], f"{za[i] - zb[i]:+.2f} Å", va="center", fontsize=12, color="#e6e6e6")
         ax[5].set_xlim(-0.6, len(xs) - 0.2)
-        ax[5].set_xticks(xs); ax[5].set_xticklabels(sa["el"], fontsize=9)
+        ax[5].set_xticks(xs); ax[5].set_xticklabels(sa["el"], fontsize=13)
         ax[5].set_ylabel("height in the layer (Å)")
         m = h.get("moved")
         state = ("not relaxed" if m is None else
                  (f"relaxed, largest move {m:.2f} Å" if m <= h["limit"] else f"kept template ({m:.2f} Å > limit)"))
-        ax[5].set_title("6 · Height Relaxation (MACE, tile fixed)\n" + state, fontsize=11)
+        ax[5].set_title("6 · Height Relaxation (MACE, tile fixed)\n" + state, fontsize=13)
         ax[5].scatter([], [], s=80, facecolor="none", edgecolor="white", label="before")
         ax[5].scatter([], [], s=80, color="white", label="after")
-        ax[5].legend(fontsize=9, frameon=False, loc="best")
+        ax[5].legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
     if separate:
         for f in figs:
             f.tight_layout()
@@ -490,8 +516,8 @@ def structure_card_html(st, title, score, confidence, png_path, steps_png=None, 
   <table class="lat"><tr><th>#</th><th>element</th><th>x</th><th>y</th><th>z</th></tr>{atoms}</table>
   <p class="note">x, y, z are fractional coordinates (fractions of a, b and c).</p>
   <img src="data:image/png;base64,{img}" alt="{title} checked against the predicted structure"/>
-  <p class="note">Left to right: image with predicted atoms and unit cell · FFT · simulated image · side view of
-     the heights. {note}</p>
+  <p class="note">Left to right: uploaded image · FFT · predicted atoms and unit cell · simulated image ·
+     side view of the heights. {note}</p>
 </div>"""
 
 
@@ -611,11 +637,13 @@ def explain_output(out, formula, px_used, from_dm, truth_md=""):
         f"#### Confidence\n**Confidence:** {badge} (match score {out['score']:.3f}; on the validation set, "
         f"a match score ≥ 0.95 was right about 92% of the time).\n\n"
         f"#### What the pictures show\n"
-        f"- **Image + predicted atoms:** each coloured dot is one predicted atom; the green outline is the "
+        f"- **1 · Uploaded image:** the image as the models receive it (0.05 Å per pixel).\n"
+        f"- **2 · FFT:** the spots of the image's Fourier transform, which the network reads.\n"
+        f"- **3 · Predicted atoms:** each coloured dot is one predicted atom; the green outline is the "
         f"unit cell. Atoms stacked on top of each other appear as rings.\n"
-        f"- **FFT:** the spots of the image's Fourier transform, which the network reads.\n"
-        f"- **Simulated image:** what a microscope would show for the predicted structure; compare it with the measured image.\n"
-        f"- **Side view:** the heights of the atoms in the layer (from the matched structure, relaxed with MACE).\n\n"
+        f"- **4 · Simulated image:** what a microscope would show for the predicted structure; compare it with "
+        f"the uploaded image.\n"
+        f"- **5 · Side view:** the heights of the atoms in the layer (from the matched structure, relaxed with MACE).\n\n"
         f"#### How the structure was obtained\n"
         f"Closest known structure `{out['template']}` ({out['template_how']})"
         + (", found in the rescue pass" if out["rescued"] else "")
